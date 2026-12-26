@@ -3,10 +3,11 @@ import { dayTotals, scaleMacros, slotTotals, toSummaryDay } from './macros.ts'
 import { computeNutritionTarget, estimateWorkoutKcal, latestWeightKg, mifflinBmr } from './tdee.ts'
 import {
   addMealEntry, addWater, copyDayMeals, customFoodsOf, dayOf, deleteCustomFood,
-  deleteRecipe, recentFoodsOf, recipesOf, recipeToFoodItem, removeMealEntry,
-  saveCustomFood, saveRecipe, shiftISO, updateMealGrams,
+  deleteRecipe, favoriteFoodsOf, isFavoriteFood, recentFoodsOf, recipesOf,
+  recipeToFoodItem, removeMealEntry, saveCustomFood, saveRecipe, shiftISO,
+  toggleFavoriteFood, updateMealGrams,
 } from './diary.ts'
-import { lookupBarcode, normalizeMfdsItem, normalizeOffProduct, parseServingGrams, searchFoods } from './food-client.ts'
+import { lookupBarcode, normalizeMfdsItem, normalizeOffProduct, parseFoodImages, parseServingGrams, searchFoods } from './food-client.ts'
 import type { FoodItem, State } from '../../types/model.ts'
 
 const chicken: FoodItem = {
@@ -238,5 +239,24 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
     expect(direct.sources.kr).toBe('ok')
     expect(direct.items[0]?.name).toBe('훈제 닭가슴살')
     expect(direct.items[0]?.per100g?.protein).toBe(25)
+
+    // Favorite food toggle (0ms local storage in S.customFoods)
+    const favState: Partial<State> = {}
+    expect(isFavoriteFood(favState, chicken)).toBe(false)
+    expect(toggleFavoriteFood(favState, chicken, 100)).toBe(true)
+    expect(isFavoriteFood(favState, chicken)).toBe(true)
+    expect(favoriteFoodsOf(favState)).toHaveLength(1)
+    expect(toggleFavoriteFood(favState, chicken, 200)).toBe(false)
+    expect(favoriteFoodsOf(favState)).toHaveLength(0)
+
+    // Nutrition label photo OCR via Gemini BYOK
+    const fakePhoto = new File([new Uint8Array([1, 2, 3])], 'label.jpg', { type: 'image/jpeg' })
+    const geminiFoodFetch = vi.fn(async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ name: '그릭요거트', brand: '커클랜드', servingG: 150, kcalPer100g: 59, proteinPer100g: 10, carbsPer100g: 3.6, fatPer100g: 0 }) }] } }],
+    }), { status: 200 })) as unknown as typeof fetch
+    const ocr = await parseFoodImages([fakePhoto], { geminiApiKey: 'AIzaTest', fetchFn: geminiFoodFetch })
+    expect(ocr.mode).toBe('ai')
+    expect(ocr.parsed.name).toBe('그릭요거트')
+    expect(ocr.parsed.proteinPer100g).toBe(10)
   })
 })

@@ -6379,5 +6379,10 @@ export default {
   "MFDS API key saved on this device": "식약처 API 키를 저장했어요",
   "MFDS OK": "식약처 OK",
   "MFDS key": "식약처 키",
-  "Paste data.go.kr service key": "data.go.kr 인증키 붙여넣기"
+  "Paste data.go.kr service key": "data.go.kr 인증키 붙여넣기",
+  "Add a free Gemini API key to auto-fill food name and nutrition from photos.": "무료 Gemini API 키를 입력하면 사진에서 음식명과 영양성분을 자동 입력해요.",
+  "Added to favorites": "즐겨찾기에 추가했어요",
+  "Favorites": "즐겨찾기",
+  "Removed from favorites": "즐겨찾기에서 해제했어요",
+  "Upload nutrition label photo": "영양성분 사진 업로드"
 }

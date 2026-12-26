@@ -1,16 +1,17 @@
 // Food search, Korean MFDS + Open Food Facts lookup, barcode scan, recent foods,
 // custom foods, and recipe logging sheet (opened from views/Nutrition.jsx).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { scaleMacros } from '../lib/nutrition/macros.ts'
 import {
   MEAL_SLOTS, MEAL_SLOT_LABEL, addMealEntry, customFoodsOf, deleteCustomFood,
-  deleteRecipe, recentFoodsOf, recipesOf, recipeToFoodItem, saveCustomFood, saveRecipe,
+  deleteRecipe, favoriteFoodsOf, isFavoriteFood, recentFoodsOf, recipesOf,
+  recipeToFoodItem, saveCustomFood, saveRecipe, toggleFavoriteFood,
 } from '../lib/nutrition/diary.ts'
-import { proteinInventoryOf, proteinToFoodItem } from '../lib/nutrition/protein.ts'
-import { getMfdsApiKey, lookupBarcode, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
+import { getVisionApiKey, proteinInventoryOf, proteinToFoodItem, setVisionApiKey } from '../lib/nutrition/protein.ts'
+import { getMfdsApiKey, lookupBarcode, parseFoodImages, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
 import { scanCode, webScanner } from '../lib/scan.js'
 import CameraScan from './CameraScan.jsx'
 import Icon from './Icon.jsx'
@@ -37,6 +38,13 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [grams, setGrams] = useState(100)
 
   const [creating, setCreating] = useState(false)
+  const cfFileRef = useRef(null)
+  const [cfPhotos, setCfPhotos] = useState([])
+  const [cfParsing, setCfParsing] = useState(false)
+  const [cfNote, setCfNote] = useState('')
+  const [cfKeyOpen, setCfKeyOpen] = useState(false)
+  const [hasGeminiKey, setHasGeminiKey] = useState(false)
+  const [geminiDraft, setGeminiDraft] = useState('')
   const [cfName, setCfName] = useState('')
   const [cfBrand, setCfBrand] = useState('')
   const [cfServing, setCfServing] = useState(100)
@@ -45,6 +53,10 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [cfCarb, setCfCarb] = useState(0)
   const [cfFat, setCfFat] = useState(0)
 
+  useEffect(() => {
+    getVisionApiKey().then(k => setHasGeminiKey(!!k)).catch(() => {})
+  }, [])
+
   const [creatingRecipe, setCreatingRecipe] = useState(false)
   const [recName, setRecName] = useState('')
   const [recServings, setRecServings] = useState(1)
@@ -52,8 +64,71 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
   const recents = useMemo(() => recentFoodsOf(S, 20), [S.nutritionDays])
   const customs = useMemo(() => customFoodsOf(S), [S.customFoods])
+  const favorites = useMemo(() => favoriteFoodsOf(S), [S.customFoods])
   const stockedProteins = useMemo(() => proteinInventoryOf(S).map(proteinToFoodItem).filter(Boolean), [S.proteinInventory])
   const recipes = useMemo(() => recipesOf(S).map(recipeToFoodItem).filter(Boolean), [S.nutritionRecipes])
+
+  const onToggleFav = (food, e) => {
+    e?.stopPropagation()
+    let nowFav = false
+    useStore.getState().update(s => {
+      nowFav = toggleFavoriteFood(s, food)
+    })
+    useUI.getState().toast(nowFav ? t('Added to favorites') : t('Removed from favorites'))
+  }
+
+  const runCustomFoodParse = async (files, overrideKey) => {
+    if (!files.length) return
+    setCfParsing(true)
+    setCfNote('')
+    try {
+      const res = await parseFoodImages(files, overrideKey ? { geminiApiKey: overrideKey } : {})
+      if (res.mode === 'ai' && Object.keys(res.parsed || {}).length > 0) {
+        const p = res.parsed
+        if (p.name) setCfName(p.name)
+        if (p.brand) setCfBrand(p.brand)
+        if (p.servingG) setCfServing(p.servingG)
+        if (p.kcalPer100g != null) setCfKcal(p.kcalPer100g)
+        if (p.proteinPer100g != null) setCfPro(p.proteinPer100g)
+        if (p.carbsPer100g != null) setCfCarb(p.carbsPer100g)
+        if (p.fatPer100g != null) setCfFat(p.fatPer100g)
+        setCfNote(t('Extracted details from {0} screenshot(s). Review and save.', String(files.length)))
+      } else if (res.mode === 'error') {
+        const reason = res.message ? ` (${res.message})` : ''
+        setCfNote(t('Could not analyze screenshot with Gemini API key. Check your key or paste text below.') + reason)
+        setCfKeyOpen(true)
+      } else {
+        setCfNote(t('Add a free Gemini API key to auto-fill food name and nutrition from photos.'))
+        setCfKeyOpen(true)
+      }
+    } finally {
+      setCfParsing(false)
+    }
+  }
+
+  const onCustomPhotoPick = async e => {
+    const pickedFiles = [...(e.target.files || [])]
+    e.target.value = ''
+    if (!pickedFiles.length) return
+    const added = pickedFiles.map(file => {
+      let url = null
+      try { url = URL.createObjectURL(file) } catch { /* test env */ }
+      return { file, url }
+    })
+    const next = [...cfPhotos, ...added].slice(0, 4)
+    setCfPhotos(next)
+    await runCustomFoodParse(next.map(p => p.file))
+  }
+
+  const saveGeminiKey = async () => {
+    const k = geminiDraft.trim()
+    await setVisionApiKey(k)
+    setHasGeminiKey(!!k)
+    setGeminiDraft('')
+    setCfKeyOpen(false)
+    useUI.getState().toast(k ? t('Gemini API key saved on this device') : t('Gemini API key removed'))
+    if (k && cfPhotos.length) await runCustomFoodParse(cfPhotos.map(p => p.file), k)
+  }
 
   const selectFood = food => {
     setPicked(food)
@@ -147,6 +222,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
       })
     })
     setCreating(false)
+    setCfPhotos([]); setCfNote('')
     setCfName(''); setCfBrand(''); setCfKcal(0); setCfPro(0); setCfCarb(0); setCfFat(0)
     if (created) selectFood(created)
   }
@@ -187,10 +263,20 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   if (picked) {
     const scaled = scaleMacros(picked.per100g, grams || 0)
     const presetGrams = [...new Set([50, 100, picked.servingG || 100, 150, 200])].sort((a, b) => a - b)
+    const pickedFav = isFavoriteFood(S, picked)
     return (
       <>
-        <div className="row between" style={{ marginBottom: 8 }}>
-          <h3 style={{ margin: 0 }}>{picked.name}</h3>
+        <div className="row between" style={{ marginBottom: 8, gap: 6 }}>
+          <h3 style={{ margin: 0, minWidth: 0, flex: 1 }}>{picked.name}</h3>
+          <button
+            type="button"
+            className="iconbtn"
+            aria-label={t('Favorites')}
+            onClick={e => onToggleFav(picked, e)}
+            style={{ color: pickedFav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 18 }}
+          >
+            {pickedFav ? '★' : '☆'}
+          </button>
           <Button size="sm" variant="ghost" onClick={() => setPicked(null)}>{t('Back')}</Button>
         </div>
         {picked.brand && <div className="small muted" style={{ marginBottom: 10 }}>{picked.brand}</div>}
@@ -325,29 +411,67 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
           ) : result ? (
             result.items.length ? (
               <div className="nut-results">
-                {result.items.map(item => (
-                  <button key={item.id} type="button" className="nut-res-row" onClick={() => selectFood(item)}>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="nut-entry-name">
-                        <span className={'nut-src-badge ' + (item.source || '')}>
-                          {item.source === 'kr' ? 'MFDS' : 'OFF'}
-                        </span>
-                        {item.name}
-                      </div>
-                      <div className="nut-entry-meta">
-                        {item.brand ? item.brand + ' · ' : ''}
-                        P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
-                      </div>
+                {result.items.map(item => {
+                  const fav = isFavoriteFood(S, item)
+                  return (
+                    <div key={item.id} className="nut-entry">
+                      <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                        <div className="nut-entry-name">
+                          <span className={'nut-src-badge ' + (item.source || '')}>
+                            {item.source === 'kr' ? 'MFDS' : 'OFF'}
+                          </span>
+                          {item.name}
+                        </div>
+                        <div className="nut-entry-meta">
+                          {item.brand ? item.brand + ' · ' : ''}
+                          P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
+                        </div>
+                      </button>
+                      <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                      <button
+                        type="button"
+                        className="iconbtn"
+                        aria-label={t('Favorites')}
+                        onClick={e => onToggleFav(item, e)}
+                        style={{ color: fav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 16 }}
+                      >
+                        {fav ? '★' : '☆'}
+                      </button>
                     </div>
-                    <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
-                  </button>
-                ))}
+                  )
+                })}
               </div>
             ) : (
               <div className="small muted" style={{ padding: '16px 0', textAlign: 'center' }}>
                 {t('No foods found. Try another term or create a custom food.')}
               </div>
             )
+          ) : favorites.length > 0 ? (
+            <>
+              <div className="small dim" style={{ margin: '2px 0 6px' }}>★ {t('Favorites')} ({favorites.length})</div>
+              <div className="nut-results">
+                {favorites.map(item => (
+                  <div key={item.id} className="nut-entry">
+                    <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                      <div className="nut-entry-name">{item.name}</div>
+                      <div className="nut-entry-meta">
+                        {item.servingG || 100}g · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g
+                      </div>
+                    </button>
+                    <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Favorites')}
+                      onClick={e => onToggleFav(item, e)}
+                      style={{ color: 'var(--gold-ink, var(--orange))', fontSize: 16 }}
+                    >
+                      ★
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : (
             <div className="small muted" style={{ padding: '12px 0' }}>
               {t('Search by food name (Korean or English) or scan a barcode.')}
@@ -357,19 +481,61 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
       )}
 
       {tab === 'recent' && (
-        recents.length ? (
+        favorites.length > 0 || recents.length > 0 ? (
           <div className="nut-results">
-            {recents.map(item => (
-              <button key={item.id + item.name} type="button" className="nut-res-row" onClick={() => selectFood(item)}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="nut-entry-name">{item.name}</div>
-                  <div className="nut-entry-meta">
-                    {item.servingG || 100}g · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g
+            {favorites.length > 0 && (
+              <>
+                <div className="small dim" style={{ padding: '2px 2px 0' }}>★ {t('Favorites')} ({favorites.length})</div>
+                {favorites.map(item => (
+                  <div key={'fav-' + item.id} className="nut-entry">
+                    <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                      <div className="nut-entry-name">{item.name}</div>
+                      <div className="nut-entry-meta">
+                        {item.servingG || 100}g · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g
+                      </div>
+                    </button>
+                    <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Favorites')}
+                      onClick={e => onToggleFav(item, e)}
+                      style={{ color: 'var(--gold-ink, var(--orange))', fontSize: 16 }}
+                    >
+                      ★
+                    </button>
                   </div>
-                </div>
-                <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
-              </button>
-            ))}
+                ))}
+              </>
+            )}
+            {recents.length > 0 && (
+              <>
+                {favorites.length > 0 && <div className="small dim" style={{ padding: '6px 2px 0' }}>{t('Recent')}</div>}
+                {recents.map(item => {
+                  const fav = isFavoriteFood(S, item)
+                  return (
+                    <div key={item.id + item.name} className="nut-entry">
+                      <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                        <div className="nut-entry-name">{item.name}</div>
+                        <div className="nut-entry-meta">
+                          {item.servingG || 100}g · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g
+                        </div>
+                      </button>
+                      <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                      <button
+                        type="button"
+                        className="iconbtn"
+                        aria-label={t('Favorites')}
+                        onClick={e => onToggleFav(item, e)}
+                        style={{ color: fav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 16 }}
+                      >
+                        {fav ? '★' : '☆'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </>
+            )}
           </div>
         ) : (
           <div className="small muted" style={{ padding: '16px 0', textAlign: 'center' }}>
@@ -381,6 +547,51 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
       {tab === 'custom' && (
         creating ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input ref={cfFileRef} type="file" accept="image/*" multiple hidden onChange={onCustomPhotoPick} />
+            <div className="nut-upload-box" style={{ marginBottom: 2 }}>
+              <div className="nut-action-bar">
+                <Button size="sm" variant="tinted" icon="camera" onClick={() => cfFileRef.current?.click()} disabled={cfParsing} style={{ flex: 1, minWidth: 0 }}>
+                  {cfParsing
+                    ? t('Analyzing screenshot...')
+                    : cfPhotos.length > 0
+                      ? t('Add more screenshots ({0})', String(cfPhotos.length))
+                      : t('Upload nutrition label photo')}
+                </Button>
+                <Button size="sm" variant="ghost" icon="key" onClick={() => setCfKeyOpen(o => !o)} style={hasGeminiKey ? { color: 'var(--green)' } : undefined}>
+                  {hasGeminiKey ? t('Gemini OK') : t('Gemini key')}
+                </Button>
+              </div>
+              {cfPhotos.length > 0 && (
+                <div className="nut-thumb-strip">
+                  {cfPhotos.map((p, idx) => (
+                    <div className="nut-thumb" key={idx}>
+                      {p.url && <img src={p.url} alt="" />}
+                      <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => setCfPhotos(l => l.filter((_, i) => i !== idx))}>
+                        <Icon name="xmark" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {cfNote && <div className="small muted" style={{ marginTop: 6 }}>{cfNote}</div>}
+            </div>
+            {cfKeyOpen && (
+              <div className="nut-upload-box" style={{ marginBottom: 2 }}>
+                <div className="small muted" style={{ marginBottom: 6 }}>
+                  {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <TextField
+                    type="password"
+                    value={geminiDraft}
+                    onChange={e => setGeminiDraft(e.target.value)}
+                    placeholder={hasGeminiKey ? t('Enter new key or leave blank to clear') : 'AIza...'}
+                    style={{ flex: 1 }}
+                  />
+                  <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
+                </div>
+              </div>
+            )}
             <label className="nut-field">
               <span>{t('Food name')}</span>
               <TextField value={cfName} onChange={e => setCfName(e.target.value)} placeholder={t('e.g. Chicken breast')} />
@@ -447,24 +658,36 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
             )}
             {customs.length ? (
               <div className="nut-results">
-                {customs.map(item => (
-                  <div key={item.id} className="nut-entry">
-                    <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
-                      <div className="nut-entry-name">{item.name}</div>
-                      <div className="nut-entry-meta">
-                        {item.per100g?.kcal ?? 0} kcal · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      className="iconbtn"
-                      aria-label={t('Delete')}
-                      onClick={() => useStore.getState().update(s => deleteCustomFood(s, item.id))}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </div>
-                ))}
+                {customs.map(item => {
+                  const fav = !!item.favorite
+                  return (
+                    <div key={item.id} className="nut-entry">
+                      <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                        <div className="nut-entry-name">{item.name}</div>
+                        <div className="nut-entry-meta">
+                          {item.per100g?.kcal ?? 0} kcal · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="iconbtn"
+                        aria-label={t('Favorites')}
+                        onClick={e => onToggleFav(item, e)}
+                        style={{ color: fav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 16 }}
+                      >
+                        {fav ? '★' : '☆'}
+                      </button>
+                      <button
+                        type="button"
+                        className="iconbtn"
+                        aria-label={t('Delete')}
+                        onClick={() => useStore.getState().update(s => deleteCustomFood(s, item.id))}
+                      >
+                        <Icon name="trash" />
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             ) : (
               <div className="small muted" style={{ padding: '12px 0', textAlign: 'center' }}>

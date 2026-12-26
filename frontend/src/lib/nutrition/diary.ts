@@ -160,6 +160,7 @@ export function saveCustomFood(
     servingG: Math.max(1, Math.round(Number(food.servingG) || 100)),
     per100g: cleanMacros(food.per100g),
     source: food.source || 'custom',
+    ...(food.favorite ? { favorite: true } : {}),
     _ts: now,
   }
   s.customFoods[id] = item
@@ -181,6 +182,59 @@ export function customFoodsOf(S: Partial<State> | null | undefined): FoodItem[] 
     out.push({ ...raw, id })
   }
   return out.sort((a, b) => (b._ts || 0) - (a._ts || 0))
+}
+
+/** Starred favorite foods saved locally in `S.customFoods` for instant 0ms logging. */
+export function favoriteFoodsOf(S: Partial<State> | null | undefined): FoodItem[] {
+  return customFoodsOf(S).filter(f => f.favorite === true)
+}
+
+/** Checks whether a food item is currently starred in `S.customFoods`. */
+export function isFavoriteFood(
+  S: Partial<State> | null | undefined,
+  food: Pick<FoodItem, 'id' | 'name' | 'brand'> | null | undefined,
+): boolean {
+  if (!food) return false
+  const favs = favoriteFoodsOf(S)
+  if (food.id && favs.some(f => f.id === food.id)) return true
+  const n = String(food.name || '').trim().toLowerCase()
+  const b = String(food.brand || '').trim().toLowerCase()
+  return Boolean(n) && favs.some(
+    f => String(f.name || '').trim().toLowerCase() === n && String(f.brand || '').trim().toLowerCase() === b,
+  )
+}
+
+/**
+ * Toggles favorite status for any food (MFDS, Open Food Facts, recent, or custom).
+ * Stores a full local copy in `S.customFoods` so it loads instantaneously with zero network delay.
+ * Returns `true` if now favorited, `false` if unfavorited.
+ */
+export function toggleFavoriteFood(
+  s: Partial<State>,
+  food: FoodItem,
+  now: number = Date.now(),
+): boolean {
+  if (!food?.name) return false
+  if (!isMap(s.customFoods)) s.customFoods = {}
+  const n = String(food.name || '').trim().toLowerCase()
+  const b = String(food.brand || '').trim().toLowerCase()
+  const existing = Object.values(s.customFoods).find(
+    f => f && f.name && f.per100g && (
+      (food.id && f.id === food.id)
+      || (String(f.name).trim().toLowerCase() === n && String(f.brand || '').trim().toLowerCase() === b)
+    ),
+  )
+  if (existing) {
+    const nextFav = !existing.favorite
+    const next: FoodItem = { ...existing, _ts: now }
+    if (nextFav) next.favorite = true
+    else delete next.favorite
+    s.customFoods[existing.id] = next
+    return nextFav
+  }
+  const id = food.id && !food.id.startsWith('protein:') ? food.id : 'fav:' + uid()
+  saveCustomFood(s, { ...food, id, favorite: true }, now)
+  return true
 }
 
 /** Extracts unique recently logged foods from `S.nutritionDays` (newest first) for quick re-logging. */

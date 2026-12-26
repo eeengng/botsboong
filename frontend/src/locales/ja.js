@@ -6311,5 +6311,10 @@ export default {
   "MFDS API key saved on this device": "MFDS API key saved on this device",
   "MFDS OK": "MFDS OK",
   "MFDS key": "MFDS key",
-  "Paste data.go.kr service key": "Paste data.go.kr service key"
+  "Paste data.go.kr service key": "Paste data.go.kr service key",
+  "Add a free Gemini API key to auto-fill food name and nutrition from photos.": "Add a free Gemini API key to auto-fill food name and nutrition from photos.",
+  "Added to favorites": "Added to favorites",
+  "Favorites": "Favorites",
+  "Removed from favorites": "Removed from favorites",
+  "Upload nutrition label photo": "Upload nutrition label photo"
 }

@@ -167,6 +167,8 @@ export interface FoodItem {
   servingG?: number
   per100g?: Macros
   source?: FoodSource
+  /** Starred for instant 0ms access in FoodSearchSheet without searching. */
+  favorite?: boolean
   _ts?: Millis
 }
 

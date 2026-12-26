@@ -6,6 +6,7 @@ import type { FoodItem, Macros } from '../../types/model.ts'
 import { cleanMacros } from './macros.ts'
 import { secureGet, secureRemove, secureSet } from '../coach-secrets.js'
 import { nativeFetch } from '../capacitor-fetch.js'
+import { fileToCompactBase64, getVisionApiKey } from './protein.ts'
 
 const MFDS_URL = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02'
 const MFDS_KEY_STORAGE = 'nutrition_mfds_api_key'
@@ -297,4 +298,137 @@ export async function lookupBarcode(
   } catch {
     return null
   }
+}
+
+/* ---------- Food Nutrition Label Photo OCR (Free Gemini BYOK) ---------- */
+
+export interface ParsedFoodLabel {
+  name?: string
+  brand?: string
+  servingG?: number
+  kcalPer100g?: number
+  proteinPer100g?: number
+  carbsPer100g?: number
+  fatPer100g?: number
+}
+
+export interface ParseFoodImageResult {
+  parsed: ParsedFoodLabel
+  mode: 'ai' | 'unconfigured' | 'error'
+  message?: string
+}
+
+const FOOD_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest']
+const FOOD_VISION_PROMPT = [
+  'Extract food name, brand, serving size, and nutrition facts from ALL provided product/label photos (Korean or English).',
+  'Return ONLY a single JSON object (no markdown) with optional keys:',
+  '{"name":string,"brand":string,"servingG":number,"kcalPer100g":number,"proteinPer100g":number,"carbsPer100g":number,"fatPer100g":number}.',
+  'CRITICAL: Always normalize kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g to PER 100g (or 100ml). If the label shows nutrition per serving/pack (e.g. total 150g has 240kcal, 22g protein), convert to per 100g by multiplying by (100 / 150) and set servingG=150. Omit unknown keys.',
+].join(' ')
+
+function sanitizeFoodParsed(obj: unknown): ParsedFoodLabel {
+  if (!obj || typeof obj !== 'object') return {}
+  const r = obj as Record<string, unknown>
+  const out: ParsedFoodLabel = {}
+  if (typeof r.name === 'string' && r.name.trim()) out.name = r.name.trim().slice(0, 120)
+  if (typeof r.brand === 'string' && r.brand.trim()) out.brand = r.brand.trim().slice(0, 80)
+  const posInt = (v: unknown, lo: number, hi: number) => {
+    const n = Math.round(Number(v))
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
+  }
+  const posDec = (v: unknown, lo: number, hi: number) => {
+    const n = Math.round(Number(v) * 10) / 10
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
+  }
+  out.servingG = posInt(r.servingG, 1, 5000)
+  out.kcalPer100g = posInt(r.kcalPer100g, 0, 1000)
+  out.proteinPer100g = posDec(r.proteinPer100g, 0, 100)
+  out.carbsPer100g = posDec(r.carbsPer100g, 0, 100)
+  out.fatPer100g = posDec(r.fatPer100g, 0, 100)
+  for (const k of Object.keys(out) as (keyof ParsedFoodLabel)[]) {
+    if (out[k] === undefined) delete out[k]
+  }
+  return out
+}
+
+/**
+ * Extracts food name, brand, serving size, and per-100g macros from 1+ photos using
+ * the user's free device-local Gemini API key (shared with Protein & Body Comp tabs).
+ */
+export async function parseFoodImages(
+  files: File[],
+  opts: { geminiApiKey?: string; fetchFn?: typeof fetch } = {},
+): Promise<ParseFoodImageResult> {
+  const list = Array.isArray(files) ? files.filter(Boolean).slice(0, 4) : []
+  if (!list.length) return { mode: 'error', parsed: {}, message: 'no-files' }
+  const fetchFn = opts.fetchFn || globalThis.fetch
+  const key = (opts.geminiApiKey !== undefined ? opts.geminiApiKey : (await getVisionApiKey()))?.trim()
+  if (!key) return { mode: 'unconfigured', parsed: {} }
+
+  const encoded = await Promise.all(list.map(f => fileToCompactBase64(f)))
+  const parts = [
+    { text: FOOD_VISION_PROMPT },
+    ...encoded.map(img => ({ inline_data: { mime_type: img.mimeType, data: img.base64 } })),
+  ]
+
+  let lastErr = ''
+  const models = [...FOOD_GEMINI_MODELS]
+  const tried = new Set<string>()
+  let discovered = false
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i]!
+    if (tried.has(model)) continue
+    tried.add(model)
+    try {
+      const r = await fetchFn(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          }),
+          signal: AbortSignal.timeout?.(25000),
+        },
+      )
+      if (!r.ok) {
+        let detail = ''
+        try {
+          const err = (await r.json()) as { error?: { message?: string } }
+          detail = err?.error?.message ? `: ${err.error.message.slice(0, 100)}` : ''
+        } catch { /* ignore */ }
+        lastErr = `HTTP ${r.status}${detail}`
+        if (r.status === 404 && !discovered) {
+          discovered = true
+          try {
+            const lr = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+              headers: { 'x-goog-api-key': key, Accept: 'application/json' },
+              signal: AbortSignal.timeout?.(10000),
+            })
+            if (lr.ok) {
+              const lb = (await lr.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] }
+              const found = (lb?.models || [])
+                .filter(m => typeof m?.name === 'string' && m.supportedGenerationMethods?.includes('generateContent') && /gemini-[\d.]+-flash/i.test(m.name) && !/tts|image|audio|embedding|live/i.test(m.name))
+                .map(m => m.name!.replace(/^models\//, ''))
+                .sort().reverse().slice(0, 3)
+              for (const fm of found) if (!tried.has(fm)) models.push(fm)
+            }
+          } catch { /* ignore */ }
+        }
+        if (r.status === 404 || r.status === 429 || r.status >= 500) continue
+        return { mode: 'error', parsed: {}, message: lastErr }
+      }
+      const body = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+      const rawText = body?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('') || ''
+      const m = /\{[\s\S]*\}/.exec(rawText)
+      const parsed = m ? sanitizeFoodParsed(JSON.parse(m[0])) : {}
+      if (Object.keys(parsed).length > 0) return { mode: 'ai', parsed }
+      lastErr = 'empty-response'
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : 'network-error'
+    }
+  }
+  return { mode: 'error', parsed: {}, message: lastErr || 'gemini-failed' }
 }
