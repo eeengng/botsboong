@@ -972,9 +972,10 @@ export default function Stats() {
       {/* the weekly rate and, with one set, how it sits in its corridor (#759) */}
       {S.bodyweight.length > 0 && <WeightRate S={S} />}
       {/* every weigh-in, week by week with its average (Discord 'Weight') */}
-      {S.bodyweight.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
-      </div>}
+      <div className="row between" style={{ marginTop: 4 }}>
+        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav('/body-composition')}>{t('Body composition')}</Button>
+        {S.bodyweight.length > 0 && <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>}
+      </div>
       <SeasonDeco spot="stats-web" />
     </div> },
       { id: 'nutrition', node: on('nutrition') && <WeightIntakeCard S={S} /> },

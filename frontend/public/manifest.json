@@ -1,7 +1,7 @@
 {
-  "name": "openGym",
-  "short_name": "openGym",
-  "description": "Personal gym & body weight tracker",
+  "name": "Botsboong Helper",
+  "short_name": "Botsboong",
+  "description": "Personal gym, nutrition & body composition tracker",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

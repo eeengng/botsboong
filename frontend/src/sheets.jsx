@@ -74,6 +74,7 @@ import { exerciseMuscleSnapshot, loadOfWorkouts, rankOf, MUSCLES, MUSCLE_NAME, m
 import { mergeImport, importHasWeighIn, measurementImportPlan } from './lib/import-csv.js'
 import { addWeighIn, editWeighIn, removeWeighIn, restoreWeighIn, readingsOf, readingTime, allReadings, defaultTimeFor, cleanTime, timeOf, dailyModeOf, weighInSource, readingAt, DEFAULT_TIME } from './lib/weigh-ins.js'
 import { parseImportFile, mergeImportedRoutines, freshRoutines } from './lib/import-apps.js'
+import { extractLatestWeekRoutines, applyLatestWeekRoutines } from './lib/import-routines.ts'
 import { importHevyData, parseHevyAccount, HevyApiError, HEVY_DEV_SETTINGS, mergeHevyRoutines, hevySummaryCounts } from './lib/import-hevy.js'
 import { aliasMatches, choiceOpts, combineNames, rememberPicks } from './lib/import-choices.js'
 import ImportChoices, { freshChoices, choicesChanged } from './components/ImportChoices.jsx'
@@ -638,23 +639,28 @@ function ImportSummary({ parsed: initial, text, close }) {
   // Liftosaur and Liftoff bring plans as well (lib/import-apps.js); one already imported stays as it is.
   const plans = !isBW && parsed.routines?.routines?.length ? parsed.routines : null
   const newPlans = plans ? freshRoutines(st, plans) : 0
+  // Auto-detect the most recent week's workouts so migrating from another app populates weekly routines.
+  const latestWeek = useMemo(() => (!isBW && !plans && parsed.workouts.length ? extractLatestWeekRoutines(parsed.workouts) : null), [isBW, plans, parsed.workouts])
+  const [autoRoutines, setAutoRoutines] = useState(true)
   // Activities from an Apple Health export or a Strava archive (lib/activities.js). Counted by the
   // merge itself on a copy, so a session already here from the health store is not "new" either.
   const newActs = parsed.activities?.length ? mergeImportedActivities({ workouts: st.workouts, activities: { ...st.activities } }, parsed.activities) : 0
-  const fresh = (isBW ? parsed.bodyweight.length + checkIns.length : parsed.workouts.length) - have + newPlans + newActs
+  const fresh = (isBW ? parsed.bodyweight.length + checkIns.length : parsed.workouts.length) - have + newPlans + newActs + (autoRoutines && latestWeek ? latestWeek.items.length : 0)
   const hasWorkouts = isBW || parsed.workouts.length > 0
   const unmatched = [...new Set([...(isBW ? [] : parsed.unmatchedNames), ...(plans?.unmatchedNames || [])])].sort()
 
   const doImport = () => {
-    let res, planRes
+    let res, planRes, autoRes
     update(s => {
       res = mergeImport(s, parsed)
       if (plans) planRes = mergeImportedRoutines(s, plans)
+      else if (autoRoutines && latestWeek) autoRes = applyLatestWeekRoutines(s, latestWeek)
       rememberPicks(s, choices.picks)
     })
     close()
     const measured = res.measurements ? tn('{0} measurement check-in imported', '{0} measurement check-ins imported', res.measurements) : ''
-    const routinesLine = planRes?.added ? tn('{0} routine imported', '{0} routines imported', planRes.added) : ''
+    const addedRoutines = (planRes?.added || 0) + (autoRes?.added || 0)
+    const routinesLine = addedRoutines ? tn('{0} routine imported', '{0} routines imported', addedRoutines) : ''
     // Runs and matches (lib/activities.js): the export's workouts, or sessions that were only sport.
     const sportLine = res.activities ? tn('{0} activity imported', '{0} activities imported', res.activities) : ''
     toast(isBW
@@ -721,6 +727,29 @@ function ImportSummary({ parsed: initial, text, close }) {
       </div>
     </>}
     {!isBW && <ImportChoicesFor parsed={parsed} plans={plans} bounds={initial} choices={choices} setChoices={setChoices} st={st} />}
+
+    {latestWeek && (
+      <div className="card" style={{ padding: 12, marginBottom: 12, background: 'var(--surface-2)' }}>
+        <label className="row between" style={{ gap: 8 }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--fs-subhead)' }}>{t('Auto-add latest week routines')}</div>
+            <div className="small muted">
+              {t('Detected {0} routines from {1} ~ {2} and adds them to your weekly plan.', String(latestWeek.items.length), latestWeek.from, latestWeek.to)}
+            </div>
+          </div>
+          <Switch checked={autoRoutines} onChange={setAutoRoutines} aria-label={t('Auto-add latest week routines')} />
+        </label>
+        {autoRoutines && (
+          <div className="mchips" style={{ marginTop: 8 }}>
+            {latestWeek.items.map(it => (
+              <span key={it.weekday} className="mchip">
+                {t(DAYS[it.weekday])} · {it.routine.name} ({it.routine.ex.length})
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
 
     <Button variant="primary" onClick={doImport} disabled={!fresh}>
       {fresh ? t('Import') : t('Nothing new to import')}

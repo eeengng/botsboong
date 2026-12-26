@@ -245,6 +245,17 @@ export interface ProteinCompareItem {
   _ts?: Millis
 }
 
+/** A daily body-composition snapshot (Xiaomi Mijia / InBody / manual, lib/body-comp.ts). */
+export interface BodyCompRecord {
+  d: ISODate
+  weight?: number
+  bmi?: number
+  fatPct?: number
+  muscle?: number
+  fatMass?: number
+  _ts: Millis
+}
+
 /** Profile settings for BMR/TDEE/macro target calculation (lib/nutrition/tdee.ts). */
 export interface NutritionProfile {
   sex?: 'm' | 'f'
@@ -277,6 +288,8 @@ export interface State {
   proteinInventory?: Record<string, ProteinInventoryItem>
   /** Protein cost-per-20g comparison list keyed by id (lib/nutrition/protein.ts). */
   proteinCompare?: Record<string, ProteinCompareItem>
+  /** Daily body-composition snapshots keyed by ISO date (lib/body-comp.ts). */
+  bodyComp?: Record<ISODate, BodyCompRecord>
   /** Nutrition goal & TDEE settings (lib/nutrition/tdee.ts). */
   nutritionProfile?: NutritionProfile
   /** Weekday plan: which routines each weekday holds. Keyed by the weekday as a string (a number

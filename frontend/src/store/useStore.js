@@ -103,7 +103,7 @@ export const DEF = {
   bodyweight: [], routines: [], week: {}, dayPlan: {},
   // Built-in nutrition tracker (lib/nutrition/): per-day diaries, custom foods, recipes,
   // protein inventory & cost comparison (stamped maps) and profile/goal settings (per-key sync).
-  nutritionDays: {}, customFoods: {}, nutritionRecipes: {}, proteinInventory: {}, proteinCompare: {}, nutritionProfile: {},
+  nutritionDays: {}, customFoods: {}, nutritionRecipes: {}, proteinInventory: {}, proteinCompare: {}, bodyComp: {}, nutritionProfile: {},
   // A note per day off (#261): { [iso]: { tag, text, _ts } } (lib/day-notes.js). A noted day is
   // excused from the missed-day nudge; each day merges on its own stamp (lib/sync-merge.js).
   dayNotes: {},
