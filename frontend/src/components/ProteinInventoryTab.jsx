@@ -111,20 +111,27 @@ export function ProteinInventoryTab({ iso }) {
               <div className="nut-kcal-row" style={{ marginTop: 10 }}>
                 <div>
                   <span style={{ fontSize: 'var(--fs-title2)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                    {est.remainingGrams.toLocaleString('ko-KR')}g
+                    {est.currentPackRemainingG.toLocaleString('ko-KR')}g
                   </span>
-                  <span className="small muted"> / {(item.totalGrams || 0).toLocaleString('ko-KR')}g ({est.remainingPct}%)</span>
+                  <span className="small muted"> / {est.packGrams.toLocaleString('ko-KR')}g ({est.currentPackPct}%)</span>
                 </div>
-                <span className="small" style={{ fontWeight: 600 }}>
-                  {t('{0} scoops left', String(est.servingsLeft))}
-                </span>
+                <div className="row" style={{ gap: 6 }}>
+                  {est.unopenedPacks > 0 && (
+                    <span className="tag" style={{ color: 'var(--blue)', background: 'color-mix(in srgb, var(--blue) 16%, transparent)' }}>
+                      {t('+{0} unopened', String(est.unopenedPacks))}
+                    </span>
+                  )}
+                  <span className="small" style={{ fontWeight: 600 }}>
+                    {t('{0} scoops left', String(est.currentPackServingsLeft))}
+                  </span>
+                </div>
               </div>
 
               <div className="nut-bar-track" aria-hidden="true">
                 <div
                   className="nut-bar-fill"
                   style={{
-                    width: `${est.remainingPct}%`,
+                    width: `${est.currentPackPct}%`,
                     background: est.lowStock ? 'var(--orange)' : 'var(--teal)',
                   }}
                 />

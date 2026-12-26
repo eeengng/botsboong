@@ -6404,4 +6404,13 @@ export default {
   "Water & muscle": "Water & muscle",
   "Weekly trajectory": "Weekly trajectory",
   "Weight-loss quality report": "Weight-loss quality report",
+  "+{0} unopened": "+{0} unopened",
+  "Add more screenshots ({0})": "Add more screenshots ({0})",
+  "Added {0} tub(s) to existing \"{1}\" stock": "Added {0} tub(s) to existing \"{1}\" stock",
+  "Extracted details from {0} screenshot(s). Review and save.": "Extracted details from {0} screenshot(s). Review and save.",
+  "Matches existing \"{0}\" — saving will add {1} tub(s) to its stock automatically.": "Matches existing \"{0}\" — saving will add {1} tub(s) to its stock automatically.",
+  "Re-analyze all {0} screenshots": "Re-analyze all {0} screenshots",
+  "Tubs / packs": "Tubs / packs",
+  "Upload screenshots (price + nutrition)": "Upload screenshots (price + nutrition)",
+  "Weight per tub (g)": "Weight per tub (g)"
 }

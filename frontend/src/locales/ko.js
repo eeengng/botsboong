@@ -6357,4 +6357,13 @@ export default {
   "Water & muscle": "수분·근육 등",
   "Weekly trajectory": "주차별 감량 궤적",
   "Weight-loss quality report": "감량 퀄리티 리포트",
+  "+{0} unopened": "+미개봉 {0}통",
+  "Add more screenshots ({0})": "스크린샷 추가 ({0}장)",
+  "Added {0} tub(s) to existing \"{1}\" stock": "기존 \"{1}\" 재고에 {0}통을 자동으로 추가했습니다",
+  "Extracted details from {0} screenshot(s). Review and save.": "스크린샷 {0}장에서 정보를 추출했습니다. 확인 후 저장하세요.",
+  "Matches existing \"{0}\" — saving will add {1} tub(s) to its stock automatically.": "기존 \"{0}\" 제품과 일치합니다 — 저장하면 재고에 {1}통이 자동으로 합산됩니다.",
+  "Re-analyze all {0} screenshots": "스크린샷 {0}장 모두 다시 분석",
+  "Tubs / packs": "구매 수량 (통/팩)",
+  "Upload screenshots (price + nutrition)": "스크린샷 업로드 (가격 + 영양성분, 여러 장 가능)",
+  "Weight per tub (g)": "1통당 용량 (g)"
 }

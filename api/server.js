@@ -3706,7 +3706,8 @@ const routes = {
     const body = await readBody(req);
     const out = await nutritionProxy.parseProteinImage({
       imageBase64: body?.imageBase64,
-      mimeType: body?.mimeType
+      mimeType: body?.mimeType,
+      images: body?.images
     });
     json(res, 200, out);
   }

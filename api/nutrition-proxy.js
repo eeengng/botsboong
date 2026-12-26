@@ -257,41 +257,58 @@ export function createNutritionProxy({
     visionConfigured: Boolean(geminiKey || openaiKey),
 
     /**
-     * Parses a protein supplement purchase receipt, price screenshot, or nutrition label image
-     * into structured fields using Gemini or OpenAI vision API when configured.
+     * Parses one or more protein supplement purchase receipts, price screenshots, or nutrition
+     * label images into structured fields using Gemini or OpenAI vision API when configured.
      */
-    async parseProteinImage({ imageBase64, mimeType = 'image/jpeg' } = {}) {
-      const b64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
-      if (!b64 || b64.length > 6 * 1024 * 1024) return { mode: 'error', parsed: {}, message: 'invalid-image' };
-      const mime = /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : 'image/jpeg';
+    async parseProteinImage({ imageBase64, mimeType = 'image/jpeg', images } = {}) {
+      const list = Array.isArray(images) && images.length
+        ? images.slice(0, 6).map(img => ({
+            b64: String(img?.base64 || img?.imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim(),
+            mime: /^image\/(jpeg|jpg|png|webp)$/i.test(img?.mimeType || '') ? img.mimeType : 'image/jpeg'
+          })).filter(x => x.b64 && x.b64.length <= 6 * 1024 * 1024)
+        : (() => {
+            const b64 = String(imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+            if (!b64 || b64.length > 6 * 1024 * 1024) return [];
+            const mime = /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : 'image/jpeg';
+            return [{ b64, mime }];
+          })();
+      if (!list.length) return { mode: 'error', parsed: {}, message: 'invalid-image' };
       if (!geminiKey && !openaiKey) return { mode: 'unconfigured', parsed: {} };
 
       const prompt = [
-        'Extract protein supplement purchase/price/nutrition details from this screenshot.',
+        'Extract protein supplement purchase/price/nutrition details across ALL provided screenshots (e.g. price page + nutrition facts table).',
         'Return ONLY a single JSON object (no markdown) with optional keys:',
-        '{"name":string,"brand":string,"flavor":string,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
-        'Convert kg/lb to grams for totalGrams (multiply by quantity if multiple packs). price must be a plain integer in KRW. Omit unknown keys.'
+        '{"name":string,"brand":string,"flavor":string,"packGrams":number,"packCount":number,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
+        'IMPORTANT: If a listing sells multiple tubs/packs (e.g. "700g, 2개"), set packGrams=700, packCount=2, and totalGrams=1400. Convert kg/lb to grams. price must be the total checkout/sale integer in KRW. Omit unknown keys.'
       ].join(' ');
 
       try {
         let rawText = '';
         if (geminiKey) {
+          const parts = [
+            { text: prompt },
+            ...list.map(img => ({ inline_data: { mime_type: img.mime, data: img.b64 } }))
+          ];
           const r = await fetchImpl(
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
               body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }] }],
+                contents: [{ parts }],
                 generationConfig: { responseMimeType: 'application/json', temperature: 0 }
               }),
-              signal: AbortSignal.timeout?.(18000)
+              signal: AbortSignal.timeout?.(24000)
             }
           );
           if (!r.ok) return { mode: 'error', parsed: {}, message: 'vision-status-' + r.status };
           const body = await r.json();
           rawText = body?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('') || '';
         } else if (openaiKey) {
+          const content = [
+            { type: 'text', text: prompt },
+            ...list.map(img => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.b64}` } }))
+          ];
           const r = await fetchImpl('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
@@ -299,15 +316,9 @@ export function createNutritionProxy({
               model: 'gpt-4o-mini',
               temperature: 0,
               response_format: { type: 'json_object' },
-              messages: [{
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt },
-                  { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }
-                ]
-              }]
+              messages: [{ role: 'user', content }]
             }),
-            signal: AbortSignal.timeout?.(18000)
+            signal: AbortSignal.timeout?.(24000)
           });
           if (!r.ok) return { mode: 'error', parsed: {}, message: 'vision-status-' + r.status };
           const body = await r.json();
@@ -346,7 +357,15 @@ export function sanitizeParsedProtein(obj) {
     const n = Math.round(Number(v) * 10) / 10;
     return Number.isFinite(n) && n >= min && n <= max ? n : null;
   };
-  const tg = posInt(obj.totalGrams, 50, 50000); if (tg != null) out.totalGrams = tg;
+  const pgPack = posInt(obj.packGrams, 50, 50000); if (pgPack != null) out.packGrams = pgPack;
+  const pc = posInt(obj.packCount, 1, 50); if (pc != null) out.packCount = pc;
+  const tg = posInt(obj.totalGrams, 50, 100000);
+  if (tg != null) out.totalGrams = tg;
+  else if (out.packGrams != null) out.totalGrams = out.packGrams * (out.packCount || 1);
+  if (out.packGrams == null && out.totalGrams != null) {
+    out.packCount = out.packCount || 1;
+    out.packGrams = Math.round(out.totalGrams / out.packCount);
+  }
   const sg = posDec(obj.servingG, 5, 200); if (sg != null) out.servingG = sg;
   const pg = posDec(obj.proteinPerServingG, 1, 100); if (pg != null) out.proteinPerServingG = pg;
   const kc = posInt(obj.kcalPerServing, 10, 1500); if (kc != null) out.kcalPerServing = kc;

@@ -86,6 +86,54 @@ describe('protein stock estimation linked with nutritionDays', () => {
     deleteProteinItem(s, tub.id, 10000)
     expect(proteinInventoryOf(s)).toHaveLength(0)
   })
+
+  it('tracks per-tub remaining stock (700g x 2 tubs) and auto-merges duplicate re-purchases', () => {
+    const s: Partial<State> = {}
+    const tub = saveProteinItem(s, {
+      name: '피플스 프로틴',
+      brand: '프로틴네이션',
+      flavor: '초콜릿',
+      packGrams: 700,
+      packCount: 2,
+      servingG: 35,
+      proteinPerServingG: 24.2,
+      price: 47630,
+      purchasedDate: '2026-12-24',
+      purchasedAt: 1000,
+    }, 1000)!
+
+    expect(tub.packGrams).toBe(700)
+    expect(tub.packCount).toBe(2)
+    expect(tub.totalGrams).toBe(1400)
+
+    // Consume 210g (6 scoops across 3 days = 70g/day) -> current open tub: 490g / 700g (70%), plus 1 unopened reserve tub
+    const food = proteinToFoodItem(tub)!
+    addMealEntry(s, '2026-12-24', 'snack', food, 70, 2000)
+    addMealEntry(s, '2026-12-25', 'snack', food, 70, 2100)
+    addMealEntry(s, '2026-12-26', 'snack', food, 70, 2200)
+    const est = estimateProteinStock(s, tub, '2026-12-26')
+    expect(est.currentPackRemainingG).toBe(490)
+    expect(est.currentPackPct).toBe(70)
+    expect(est.currentPackServingsLeft).toBe(14)
+    expect(est.unopenedPacks).toBe(1)
+    expect(est.lowStock).toBe(false)
+
+    // Re-purchasing the same product auto-merges into the existing item instead of duplicating!
+    const merged = saveProteinItem(s, {
+      name: '피플스 프로틴 700g, 2개',
+      brand: '프로틴네이션',
+      flavor: '초콜릿',
+      packGrams: 700,
+      packCount: 1,
+      servingG: 35,
+      proteinPerServingG: 24.2,
+      price: 25000,
+    }, 3000)!
+    expect(merged.id).toBe(tub.id)
+    expect(proteinInventoryOf(s)).toHaveLength(1)
+    expect(merged.packCount).toBe(3)
+    expect(merged.totalGrams).toBe(2100)
+  })
 })
 
 describe('parseProteinText & parseProteinImage', () => {

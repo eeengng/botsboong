@@ -205,7 +205,11 @@ export interface ProteinInventoryItem {
   name?: string
   brand?: string
   flavor?: string
-  /** Total net weight purchased in grams (e.g. 2000 for 2 kg). */
+  /** Net weight of a single tub/bag in grams (e.g. 700 for 700g tub). */
+  packGrams?: number
+  /** Total number of tubs/bags purchased/accumulated (e.g. 2 for 2 tubs). */
+  packCount?: number
+  /** Total net weight purchased in grams (`packGrams * packCount`, e.g. 1400). */
   totalGrams?: number
   /** One scoop / serving size in grams (e.g. 30). */
   servingG?: number

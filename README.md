@@ -6,7 +6,7 @@
 
 구독 없음 · 광고 없음 · 개인정보 수집 없음 · Android 네이티브 앱 & 셀프호스팅 지원
 
-[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [📋 버전별 업데이트 내역](docs/RELEASE_NOTES.md) · [🏷️ GitHub Releases](https://github.com/eeengng/botsboong/releases) · [🤖 Android APK 다운로드](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml) · [📄 라이선스 (AGPL-3.0)](LICENSE)
+[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [📋 버전별 업데이트 내역](docs/RELEASE_NOTES.md) · [🏷️ GitHub Releases & APK 다운로드](https://github.com/eeengng/botsboong/releases) · [📄 라이선스 (AGPL-3.0)](LICENSE)
 
 </div>
 
@@ -19,12 +19,12 @@
 * **한국 식약처(MFDS) + 글로벌 식품 검색 & 바코드 스캔:** 한글 검색 시 **식약처 식품영양성분 DB** 결과를 우선 제공하며, Open Food Facts 검색과 모바일 네이티브 바코드 스캔(ML Kit)을 지원합니다.
 * **빠른 기록 도구:** 최근 먹은 음식 1탭 재기록, 어제 식단 복사, 내 음식 등록, 나만의 레시피 조합, 수분 섭취 기록을 제공합니다.
 
-### 2. 🥤 스크린샷 한 장으로 끝나는 프로틴 재고 관리
-* **구매내역·영양성분 스크린샷 자동 인식:** 쿠팡·마이프로틴·네이버쇼핑의 구매 화면이나 영양성분표 스크린샷을 올리면 제품명·브랜드·맛·총 중량(멀티팩 `700g × 2개 → 1,400g` 자동 합산)·가격·1스쿱당 단백질/칼로리를 자동으로 추출합니다.
+### 2. 🥤 여러 장의 스크린샷으로 끝나는 프로틴 재고 관리
+* **다중 스크린샷(가격 + 영양성분) 자동 인식:** 쿠팡·마이프로틴·네이버쇼핑의 **가격 화면 + 영양성분표 등 2장 이상(최대 6장)**의 스크린샷을 한 번에 올리면 Gemini Vision이 모든 이미지를 종합해 제품명·브랜드·맛·**1통당 용량 × 구매 수량**·가격·1스쿱당 단백질/칼로리를 자동으로 추출합니다.
   * **서버 없이 무료 Gemini API로 단독 동작:** 앱 내 `🔑 Gemini 키`에 [Google AI Studio](https://aistudio.google.com) 무료 키를 1회만 저장하면 별도 서버 없이 모바일 APK 단독으로도 스크린샷 자동 인식이 동작합니다. *(API 키는 기기 보안 저장소에만 보관되며 외부로 동기화되지 않습니다.)*
   * **텍스트 붙여넣기 폴백:** API 키 없이도 주문/영양 텍스트를 붙여넣어 자동 추출할 수 있습니다.
-* **식단 연계 재고 추정치:** `1스쿱 식단 기록` 버튼이나 식단 추가 시트에서 보유 프로틴을 기록하면 구매일 이후 소비량이 자동 차감되어 **남은 중량(g) · 남은 스쿱 수 · 최근 14일 평균 소비량 기준 예상 소진일**이 실시간 계산됩니다.
-* **재주문 알림 & 잔량 보정:** 잔량 20% 이하 / 5스쿱 이하 / 7일 이내 소진 예상 시 홈 화면과 재고 탭에 **재주문 필요** 알림을 띄워주며, 실제 통에 남은 양과 차이가 나면 `잔량 보정`으로 즉시 맞출 수 있습니다.
+* **개별 통(1통 단위) 소모량 추적 & 중복 구매 자동 합산:** `700g × 2개`를 구매하면 `1,400g`으로 뭉뚱그리지 않고 **현재 개봉한 통 잔량(`예: 490g / 700g`) + `+미개봉 1통` 배지**로 실제 소모량을 정확히 추적합니다. 추후 같은 제품을 재구매해 등록하면 **기존 항목을 자동으로 인식해 재고에 수량을 합산**하므로 목록이 중복되지 않습니다.
+* **재주문 알림 & 잔량 보정:** 미개봉 재고가 없고 현재 통 잔량 20% 이하 / 5스쿱 이하 / 7일 이내 소진 예상 시 홈 화면과 재고 탭에 **재주문 필요** 알림을 띄워주며, 실제 통에 남은 양과 차이가 나면 `잔량 보정`으로 즉시 맞출 수 있습니다.
 
 ### 3. 💰 프로틴 단성비(단백질 20g당 가격) 자동 비교
 * 여러 보충제 후보의 가격·영양성분 스크린샷이나 정보를 등록하면 **단백질 20g당 가격(원)**을 자동 계산해 **가장 가성비 좋은 순서대로 랭킹**을 매겨줍니다.
@@ -46,7 +46,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** *(최신)* | **`Botsboong Helper` 리브랜딩** · **체성분 추적 대시보드** (감량 퀄리티 리포트·샤오미/인바디 Gemini 사진 자동 추출·5대 KPI·주차별 궤적·CSV) · **타 앱 운동기록 임포트 시 최근 주차 루틴 자동 추가** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
+| **[v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0)** *(최신)* | **GitHub Release별 `.apk` 자동 첨부** · **프로틴 다중 스크린샷(2장 이상) 동시 업로드/인식** · **1통 단위 개별 소모량 추적 (`현재 통 잔량 + 미개봉 N통`)** · **동일 제품 재구매 시 기존 재고 자동 합산** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) |
+| **[v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** | **`Botsboong Helper` 리브랜딩** · **체성분 추적 대시보드** (감량 퀄리티 리포트·샤오미/인바디 Gemini 사진 자동 추출·5대 KPI·주차별 궤적·CSV) · **타 앱 운동기록 임포트 시 최근 주차 루틴 자동 추가** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
 | **[v1.1.0](https://github.com/eeengng/botsboong/releases/tag/v1.1.0)** | GitHub Actions CI 안정화 (`gradlew` 실행 권한·`paths-filter` 수정) · 한국어 중심 `README.md` 개편 | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.1.0) |
 | **[v1.0.0](https://github.com/eeengng/botsboong/releases/tag/v1.0.0)** | 운동 × 식단 통합 MVP (식약처 MFDS·Open Food Facts·바코드 스캔·동적 운동 칼로리) · 프로틴 재고 추정 & 무료 Gemini 스크린샷 인식 · **단성비(단백질 20g당 가격) 비교 탭** · 30일 체중×섭취 차트 · AI 코치/MCP 연동 · Android APK 자동 빌드 CI | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.0.0) |
 
@@ -70,11 +71,11 @@ flowchart LR
 
 ## 📱 Android 앱(`.apk`) 다운로드 및 설치
 
-PC에 별도 개발 도구를 설치하지 않아도 GitHub Actions에서 최신 Android APK를 바로 내려받을 수 있습니다.
+PC에 별도 개발 도구를 설치하지 않아도 **GitHub Releases**에서 버전별 Android APK를 바로 내려받을 수 있습니다.
 
-1. 상단 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 로 이동합니다.
-2. 가장 최근 성공(✅) 실행 항목을 클릭한 뒤, 페이지 하단 **Artifacts**에서 **`openGym-android-debug-apk`**를 다운로드합니다.
-3. 압축을 풀고 `.apk` 파일을 Android 휴대폰에 설치합니다. *(서버 없이 단독 오프라인 모드로 바로 사용 가능)*
+1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.3.0`)을 선택합니다.
+2. 하단 **Assets**에서 **`BotsboongHelper-v1.3.0-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
+3. 개발 중인 최신 `main` 브랜치 빌드가 필요하다면 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 의 Artifacts에서도 받을 수 있습니다.
 
 ---
 

@@ -1,14 +1,14 @@
 // Shared sheet for adding a protein supplement to Inventory or Cost Comparison ("단성비").
-// Supports purchase/price/nutrition screenshot upload (AI vision on server + local text parser fallback)
-// and displays live cost-per-20g-protein preview as values change.
-import { useEffect, useRef, useState } from 'react'
+// Supports uploading multiple screenshots at once (e.g. price page + nutrition facts),
+// tracks single-tub weight x pack count separately, and auto-merges duplicate inventory purchases.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import {
-  getVisionApiKey, parseProteinImage, parseProteinText, proteinMetrics,
-  saveCompareItem, saveProteinItem, setVisionApiKey,
+  findMatchingProteinItem, getVisionApiKey, parseProteinImages, parseProteinText,
+  proteinMetrics, saveCompareItem, saveProteinItem, setVisionApiKey,
 } from '../lib/nutrition/protein.ts'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Switch, TextField } from './ui.jsx'
@@ -16,8 +16,9 @@ import { Button, NumberField, Switch, TextField } from './ui.jsx'
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
 
 export function ProteinFormSheet({ mode = 'inventory', close }) {
+  const S = useStore(st => st.S)
   const fileRef = useRef(null)
-  const [previewUrl, setPreviewUrl] = useState(null)
+  const [photos, setPhotos] = useState([]) // [{ file, url }]
   const [parsing, setParsing] = useState(false)
   const [parseNote, setParseNote] = useState('')
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -25,16 +26,12 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
   const [keyOpen, setKeyOpen] = useState(false)
   const [hasKey, setHasKey] = useState(false)
   const [keyDraft, setKeyDraft] = useState('')
-  const [lastFile, setLastFile] = useState(null)
-
-  useEffect(() => {
-    getVisionApiKey().then(k => setHasKey(!!k)).catch(() => {})
-  }, [])
 
   const [name, setName] = useState('')
   const [brand, setBrand] = useState('')
   const [flavor, setFlavor] = useState('')
-  const [totalGrams, setTotalGrams] = useState(2000)
+  const [packGrams, setPackGrams] = useState(1000)
+  const [packCount, setPackCount] = useState(1)
   const [servingG, setServingG] = useState(30)
   const [proteinPerServingG, setProteinPerServingG] = useState(22)
   const [kcalPerServing, setKcalPerServing] = useState(120)
@@ -43,12 +40,24 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
   const [price, setPrice] = useState(55000)
   const [alsoCompare, setAlsoCompare] = useState(mode === 'inventory')
 
+  useEffect(() => {
+    getVisionApiKey().then(k => setHasKey(!!k)).catch(() => {})
+  }, [])
+
+  const totalGrams = Math.max(1, (packGrams || 0) * Math.max(1, packCount || 1))
+  const duplicateMatch = useMemo(
+    () => (mode === 'inventory' && name.trim() ? findMatchingProteinItem(S, { name, brand, flavor }) : null),
+    [mode, S, name, brand, flavor],
+  )
+
   const applyParsed = p => {
     if (!p) return
     if (p.name) setName(p.name)
     if (p.brand) setBrand(p.brand)
     if (p.flavor) setFlavor(p.flavor)
-    if (p.totalGrams) setTotalGrams(p.totalGrams)
+    if (p.packGrams) setPackGrams(p.packGrams)
+    else if (p.totalGrams) setPackGrams(Math.round(p.totalGrams / Math.max(1, p.packCount || 1)))
+    if (p.packCount) setPackCount(p.packCount)
     if (p.servingG) setServingG(p.servingG)
     if (p.proteinPerServingG) setProteinPerServingG(p.proteinPerServingG)
     if (p.kcalPerServing) setKcalPerServing(p.kcalPerServing)
@@ -57,15 +66,15 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
     if (p.price) setPrice(p.price)
   }
 
-  const runImageParse = async (file, overrideKey) => {
-    if (!file) return
+  const runImageParse = async (files, overrideKey) => {
+    if (!files.length) return
     setParsing(true)
     setParseNote('')
     try {
-      const res = await parseProteinImage(file, overrideKey ? { geminiApiKey: overrideKey } : {})
+      const res = await parseProteinImages(files, overrideKey ? { geminiApiKey: overrideKey } : {})
       if (res.mode === 'ai' && Object.keys(res.parsed || {}).length > 0) {
         applyParsed(res.parsed)
-        setParseNote(t('Extracted details from screenshot. Review and save.'))
+        setParseNote(t('Extracted details from {0} screenshot(s). Review and save.', String(files.length)))
       } else if (res.mode === 'error') {
         const reason = res.message ? ` (${res.message})` : ''
         setParseNote(t('Could not analyze screenshot with Gemini API key. Check your key or paste text below.') + reason)
@@ -80,15 +89,21 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
   }
 
   const onFilePick = async e => {
-    const file = e.target.files?.[0]
+    const picked = [...(e.target.files || [])]
     e.target.value = ''
-    if (!file) return
-    setLastFile(file)
-    try {
-      const url = URL.createObjectURL(file)
-      setPreviewUrl(url)
-    } catch { /* test env without URL.createObjectURL */ }
-    await runImageParse(file)
+    if (!picked.length) return
+    const added = picked.map(file => {
+      let url = null
+      try { url = URL.createObjectURL(file) } catch { /* test env */ }
+      return { file, url }
+    })
+    const nextPhotos = [...photos, ...added].slice(0, 6)
+    setPhotos(nextPhotos)
+    await runImageParse(nextPhotos.map(p => p.file))
+  }
+
+  const removePhoto = idx => {
+    setPhotos(list => list.filter((_, i) => i !== idx))
   }
 
   const saveGeminiKey = async () => {
@@ -98,7 +113,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
     setKeyDraft('')
     setKeyOpen(false)
     useUI.getState().toast(trimmed ? t('Gemini API key saved on this device') : t('Gemini API key removed'))
-    if (trimmed && lastFile) await runImageParse(lastFile, trimmed)
+    if (trimmed && photos.length) await runImageParse(photos.map(p => p.file), trimmed)
   }
 
   const runTextParse = () => {
@@ -120,12 +135,16 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
       useUI.getState().toast(t('Enter a product name'))
       return
     }
+    const willMerge = !!duplicateMatch
+    const count = Math.max(1, packCount || 1)
     useStore.getState().update(s => {
       if (mode === 'inventory') {
         saveProteinItem(s, {
           name: cleanName,
           brand: brand.trim() || undefined,
           flavor: flavor.trim() || undefined,
+          packGrams: Math.max(1, packGrams || 1000),
+          packCount: count,
           totalGrams,
           servingG,
           proteinPerServingG,
@@ -162,7 +181,11 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
         })
       }
     })
-    useUI.getState().toast(mode === 'inventory' ? t('Added to protein stock') : t('Added to cost comparison'))
+    if (mode === 'inventory' && willMerge) {
+      useUI.getState().toast(t('Added {0} tub(s) to existing "{1}" stock', String(count), duplicateMatch.name))
+    } else {
+      useUI.getState().toast(mode === 'inventory' ? t('Added to protein stock') : t('Added to cost comparison'))
+    }
     close()
   }
 
@@ -170,11 +193,15 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
     <>
       <h3>{mode === 'inventory' ? t('Add protein stock') : t('Add protein to compare')}</h3>
 
-      <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFilePick} />
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFilePick} />
       <div className="nut-upload-box">
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Button size="sm" variant="tinted" icon="camera" onClick={() => fileRef.current?.click()} disabled={parsing} style={{ flex: 1 }}>
-            {parsing ? t('Analyzing screenshot...') : t('Upload receipt / nutrition screenshot')}
+            {parsing
+              ? t('Analyzing screenshot...')
+              : photos.length > 0
+                ? t('Add more screenshots ({0})', String(photos.length))
+                : t('Upload screenshots (price + nutrition)')}
           </Button>
           <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={hasKey ? { color: 'var(--green)' } : undefined}>
             {hasKey ? t('Gemini OK') : t('Gemini key')}
@@ -183,8 +210,23 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
             {t('Paste text')}
           </Button>
         </div>
-        {previewUrl && (
-          <img src={previewUrl} alt="" className="nut-upload-preview" />
+
+        {photos.length > 0 && (
+          <div className="nut-thumb-strip">
+            {photos.map((p, idx) => (
+              <div className="nut-thumb" key={idx}>
+                {p.url && <img src={p.url} alt="" />}
+                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removePhoto(idx)}>
+                  <Icon name="xmark" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {photos.length > 1 && !parsing && (
+          <Button size="sm" variant="ghost" onClick={() => runImageParse(photos.map(p => p.file))} style={{ marginTop: 6, width: '100%' }}>
+            {t('Re-analyze all {0} screenshots', String(photos.length))}
+          </Button>
         )}
         {parseNote && <div className="small muted" style={{ marginTop: 6 }}>{parseNote}</div>}
       </div>
@@ -223,6 +265,12 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
         </div>
       )}
 
+      {duplicateMatch && (
+        <div className="small" style={{ padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, var(--blue) 14%, var(--surface-2))', color: 'var(--blue)', marginBottom: 10 }}>
+          {t('Matches existing "{0}" — saving will add {1} tub(s) to its stock automatically.', duplicateMatch.name, String(Math.max(1, packCount || 1)))}
+        </div>
+      )}
+
       <div className="nut-cost-banner">
         <div>
           <div className="small muted">{t('Cost per 20g protein')}</div>
@@ -230,7 +278,9 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="small muted">{t('Protein %')} · {metrics.proteinPct}%</div>
-          <div className="small dim">{metrics.servingsTotal} {t('scoops')} · {fmtWon(metrics.pricePerServing)} / {t('scoop')}</div>
+          <div className="small dim">
+            {totalGrams.toLocaleString('ko-KR')}g · {metrics.servingsTotal} {t('scoops')}
+          </div>
         </div>
       </div>
 
@@ -259,20 +309,13 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
 
         <div className="nut-grid2">
           <label className="nut-field">
-            <span>{t('Total weight (g)')}</span>
-            <NumberField decimal={false} value={totalGrams} onChange={v => setTotalGrams(v || 0)} />
+            <span>{t('Weight per tub (g)')}</span>
+            <NumberField decimal={false} value={packGrams} onChange={v => setPackGrams(v || 0)} />
           </label>
-          {mode === 'inventory' ? (
-            <label className="nut-field">
-              <span>{t('Price (KRW)')}</span>
-              <NumberField decimal={false} value={price} onChange={v => setPrice(v || 0)} />
-            </label>
-          ) : (
-            <label className="nut-field">
-              <span>{t('Calories per scoop')}</span>
-              <NumberField decimal={false} value={kcalPerServing} onChange={v => setKcalPerServing(v || 0)} />
-            </label>
-          )}
+          <label className="nut-field">
+            <span>{t('Tubs / packs')}</span>
+            <NumberField decimal={false} value={packCount} onChange={v => setPackCount(Math.max(1, v || 1))} />
+          </label>
         </div>
 
         <div className="nut-grid2">
@@ -289,12 +332,12 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
         {mode === 'inventory' && (
           <div className="nut-grid2">
             <label className="nut-field">
-              <span>{t('Calories per scoop')}</span>
-              <NumberField decimal={false} value={kcalPerServing} onChange={v => setKcalPerServing(v || 0)} />
+              <span>{t('Price (KRW)')}</span>
+              <NumberField decimal={false} value={price} onChange={v => setPrice(v || 0)} />
             </label>
             <label className="nut-field">
-              <span>{t('Carbs (g)')}</span>
-              <NumberField decimal value={carbsPerServingG} onChange={v => setCarbsPerServingG(v || 0)} />
+              <span>{t('Calories per scoop')}</span>
+              <NumberField decimal={false} value={kcalPerServing} onChange={v => setKcalPerServing(v || 0)} />
             </label>
           </div>
         )}

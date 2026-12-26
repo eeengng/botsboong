@@ -4,7 +4,20 @@
 
 ---
 
-## [v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) — `Botsboong Helper` 리브랜딩 · 체성분 대시보드 · 최근 주차 루틴 자동 등록 (최신)
+## [v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) — Release별 APK 자동 배포 · 프로틴 다중 스크린샷 · 개별 통 재고 & 중복 자동 합산 (최신)
+* **GitHub Release별 Android `.apk` 자동 첨부:**
+  * `v*` 버전 태그 푸시 시 `.github/workflows/android-debug.yml`이 `BotsboongHelper-<버전>-android.apk`를 빌드해 해당 버전의 **GitHub Release Assets에 직접 업로드**합니다. 이제 Actions Artifacts가 아닌 Releases 페이지에서 바로 `.apk`를 내려받을 수 있습니다.
+* **프로틴 다중 스크린샷(2장 이상) 동시 업로드 & 종합 분석:**
+  * 가격 화면 스크린샷 + 영양성분표 스크린샷 등 **최대 6장**을 한 번에 선택하거나 추가할 수 있으며, 썸네일 미리보기·개별 삭제·전체 재분석을 지원합니다.
+  * Gemini Vision 호출 시 모든 이미지를 함께 전달해 가격·용량·영양성분을 한 번에 통합 추출합니다.
+* **1통 단위(`packGrams × packCount`) 개별 소모량 추적:**
+  * 예: `700g, 2개`를 구매하면 `1,400g` 총합으로 표시하지 않고, **현재 개봉 중인 1통 잔량(`490g / 700g`, 프로그레스 바)**과 **`+미개봉 1통` 배지**로 분리해 실제 통 단위 소모량을 직관적으로 파악할 수 있습니다.
+* **중복 제품 재구매 시 기존 재고 자동 합산:**
+  * 브랜드·제품명·맛을 정규화(용량·개수 표기 무시)해 기존 보유 제품과 일치하는 경우 배너로 안내하고, 저장 시 새 항목을 중복 생성하지 않고 **기존 재고에 구매 수량(통/g)을 자동으로 추가**합니다.
+
+---
+
+## [v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) — `Botsboong Helper` 리브랜딩 · 체성분 대시보드 · 최근 주차 루틴 자동 등록
 * **브랜딩 변경 (`Botsboong Helper`):**
   * 웹 타이틀·매니페스트(`manifest.json`)·로고 락업(`BrandLogo.jsx`)·홈 헤더·Capacitor/Android 앱 이름을 **`Botsboong Helper`**로 통일
 * **체성분 추적 대시보드 (`/body-composition`):**

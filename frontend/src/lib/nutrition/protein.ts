@@ -79,6 +79,18 @@ export interface ProteinStockEstimate {
   remainingGrams: number
   remainingPct: number
   servingsLeft: number
+  /** Net weight of a single tub/bag (g). */
+  packGrams: number
+  /** Total tubs accumulated on this item. */
+  packCount: number
+  /** Estimated grams remaining in the currently open tub (0..packGrams). */
+  currentPackRemainingG: number
+  /** Percentage remaining in the currently open tub (0..100). */
+  currentPackPct: number
+  /** Scoops remaining in the currently open tub. */
+  currentPackServingsLeft: number
+  /** Number of full unopened reserve tubs remaining. */
+  unopenedPacks: number
   avgDailyGrams: number
   estimatedDaysLeft: number | null
   lowStock: boolean
@@ -117,17 +129,29 @@ export function estimateProteinStock(
   }
 
   consumedGrams = Math.round(consumedGrams * 10) / 10
-  const remainingGrams = Math.max(0, Math.round(totalGrams + adjustG - consumedGrams))
-  const remainingPct = totalGrams > 0 ? Math.min(100, Math.max(0, Math.round((remainingGrams / totalGrams) * 100))) : 0
+  const packCount = Math.max(1, Math.round(Number(item.packCount) || 1))
+  const packGrams = Math.max(1, Math.round(Number(item.packGrams) || (totalGrams > 0 ? totalGrams / packCount : 1000)))
+  const effectiveTotal = totalGrams > 0 ? totalGrams : packGrams * packCount
+  const remainingGrams = Math.max(0, Math.round(effectiveTotal + adjustG - consumedGrams))
+  const remainingPct = effectiveTotal > 0 ? Math.min(100, Math.max(0, Math.round((remainingGrams / effectiveTotal) * 100))) : 0
   const servingsLeft = Math.round((remainingGrams / servingG) * 10) / 10
   const consumedServings = Math.round((consumedGrams / servingG) * 10) / 10
+
+  // Per-tub breakdown: current open tub remaining + full unopened reserve tubs.
+  const unopenedPacks = remainingGrams > packGrams ? Math.floor((remainingGrams - 1) / packGrams) : 0
+  const currentPackRemainingG = remainingGrams === 0 ? 0 : remainingGrams - unopenedPacks * packGrams
+  const currentPackPct = packGrams > 0 ? Math.min(100, Math.max(0, Math.round((currentPackRemainingG / packGrams) * 100))) : 0
+  const currentPackServingsLeft = Math.round((currentPackRemainingG / servingG) * 10) / 10
 
   // Compute days elapsed inside the 14-day window (at least 1 day) so recent purchases don't under-report daily usage.
   const windowStart = startIso > recentCutoff ? startIso : recentCutoff
   const windowDays = Math.max(1, Math.min(14, diffDays(windowStart, today) + 1))
   const avgDailyGrams = recentGrams > 0 ? Math.round((recentGrams / windowDays) * 10) / 10 : 0
   const estimatedDaysLeft = avgDailyGrams > 0 ? Math.ceil(remainingGrams / avgDailyGrams) : null
-  const lowStock = remainingGrams === 0 || remainingPct <= 20 || servingsLeft <= 5 || (estimatedDaysLeft != null && estimatedDaysLeft <= 7)
+  const lowStock =
+    remainingGrams === 0
+    || (unopenedPacks === 0 && (currentPackPct <= 20 || currentPackServingsLeft <= 5))
+    || (estimatedDaysLeft != null && estimatedDaysLeft <= 7)
 
   return {
     consumedGrams,
@@ -135,6 +159,12 @@ export function estimateProteinStock(
     remainingGrams,
     remainingPct,
     servingsLeft,
+    packGrams,
+    packCount,
+    currentPackRemainingG,
+    currentPackPct,
+    currentPackServingsLeft,
+    unopenedPacks,
     avgDailyGrams,
     estimatedDaysLeft,
     lowStock,
@@ -178,21 +208,76 @@ export function proteinToFoodItem(item: ProteinInventoryItem): FoodItem | null {
 
 /* ---------- Stamped-map CRUD ---------- */
 
+/** Normalizes a supplement identity key (ignoring spaces, punctuation, and weight/pack suffixes). */
+export function proteinIdentityKey(item: { name?: string; brand?: string; flavor?: string }): string {
+  const clean = (v?: string) => String(v || '')
+    .toLowerCase()
+    .replace(/\d+(?:\.\d+)?\s*(?:kg|g|lb|lbs|파운드|개|통|팩|포)/gi, '')
+    .replace(/[\s,.\-_/()[\]·]+/g, '')
+    .trim()
+  return [clean(item.brand), clean(item.name), clean(item.flavor)].filter(Boolean).join('|')
+}
+
+/** Finds an existing active inventory item matching the same product (brand + name + flavor). */
+export function findMatchingProteinItem(
+  S: Partial<State> | null | undefined,
+  candidate: { name?: string; brand?: string; flavor?: string },
+): ProteinInventoryItem | null {
+  const key = proteinIdentityKey(candidate)
+  if (!key) return null
+  for (const item of proteinInventoryOf(S)) {
+    if (proteinIdentityKey(item) === key) return item
+  }
+  return null
+}
+
 export function saveProteinItem(
   s: Partial<State>,
-  input: Omit<ProteinInventoryItem, 'id' | '_ts'> & { id?: string },
+  input: Omit<ProteinInventoryItem, 'id' | '_ts'> & { id?: string; mergeDuplicate?: boolean },
   now: number = Date.now(),
 ): ProteinInventoryItem | null {
   const name = String(input.name || '').trim().slice(0, 120)
   if (!name) return null
   if (!isMap(s.proteinInventory)) s.proteinInventory = {}
+
+  const addPacks = Math.max(1, Math.round(Number(input.packCount) || 1))
+  const singlePackG = Math.max(
+    1,
+    Math.round(Number(input.packGrams) || (Number(input.totalGrams) > 0 ? Number(input.totalGrams) / addPacks : 1000)),
+  )
+  const addTotalG = Math.max(1, Math.round(Number(input.totalGrams) || singlePackG * addPacks))
+
+  // When adding a new purchase (no explicit `id`), auto-merge into an existing identical product.
+  if (!input.id && input.mergeDuplicate !== false) {
+    const existing = findMatchingProteinItem(s, { name, brand: input.brand, flavor: input.flavor })
+    if (existing) {
+      const prevPacks = Math.max(1, Math.round(Number(existing.packCount) || 1))
+      const prevPackG = Math.max(1, Math.round(Number(existing.packGrams) || (Number(existing.totalGrams) || singlePackG) / prevPacks))
+      const prevTotalG = Math.max(1, Math.round(Number(existing.totalGrams) || prevPackG * prevPacks))
+      const merged: ProteinInventoryItem = {
+        ...existing,
+        packGrams: prevPackG,
+        packCount: prevPacks + addPacks,
+        totalGrams: prevTotalG + addTotalG,
+        ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
+        ...(Number(input.proteinPerServingG) > 0 ? { proteinPerServingG: Math.round(Number(input.proteinPerServingG) * 10) / 10 } : {}),
+        ...(Number(input.servingG) > 0 ? { servingG: Math.round(Number(input.servingG) * 10) / 10 } : {}),
+        _ts: now,
+      }
+      s.proteinInventory[existing.id] = merged
+      return merged
+    }
+  }
+
   const id = input.id || 'p_' + uid()
   const item: ProteinInventoryItem = {
     id,
     name,
     ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
     ...(input.flavor ? { flavor: String(input.flavor).trim().slice(0, 60) } : {}),
-    totalGrams: Math.max(1, Math.round(Number(input.totalGrams) || 1000)),
+    packGrams: singlePackG,
+    packCount: addPacks,
+    totalGrams: addTotalG,
     servingG: Math.max(1, Math.round((Number(input.servingG) || 30) * 10) / 10),
     proteinPerServingG: Math.max(0, Math.round((Number(input.proteinPerServingG) || 22) * 10) / 10),
     ...(Number(input.kcalPerServing) > 0 ? { kcalPerServing: Math.round(Number(input.kcalPerServing)) } : {}),
@@ -324,6 +409,10 @@ export interface ParsedProteinData {
   name?: string
   brand?: string
   flavor?: string
+  /** Single tub/pack weight in grams (e.g. 700 for "700g, 2개"). */
+  packGrams?: number
+  /** Number of tubs/packs (e.g. 2 for "700g, 2개"). */
+  packCount?: number
   totalGrams?: number
   servingG?: number
   proteinPerServingG?: number
@@ -357,20 +446,28 @@ export function parseProteinText(raw: string): ParsedProteinData {
     }
   }
 
-  // 2. Total weight (kg, g, lb) with optional pack multiplier ("1kg x 2개", "2.5kg", "5lb", "2,270g")
-  const kgMatch = /(\d+(?:\.\d+)?)\s*kg(?:\s*[x×*]\s*(\d+))?/i.exec(text)
-  const lbMatch = /(\d+(?:\.\d+)?)\s*(?:lb|lbs|파운드)(?:\s*[x×*]\s*(\d+))?/i.exec(text)
-  const bigGMatch = /(\d{1,2},\d{3}|\d{3,4})\s*g(?:\s*[x×*]\s*(\d+))?/i.exec(text)
+  // 2. Pack weight & count ("700g, 2개", "1kg x 2개", "2.5kg", "5lb", "2,270g")
+  const kgMatch = /(\d+(?:\.\d+)?)\s*kg(?:\s*[,x×*]\s*(\d+)\s*(?:개|통|팩)?)?/i.exec(text)
+  const lbMatch = /(\d+(?:\.\d+)?)\s*(?:lb|lbs|파운드)(?:\s*[,x×*]\s*(\d+)\s*(?:개|통|팩)?)?/i.exec(text)
+  const bigGMatch = /(\d{1,2},\d{3}|\d{3,4})\s*g(?:\s*[,x×*]\s*(\d+)\s*(?:개|통|팩)?)?/i.exec(text)
   if (kgMatch?.[1]) {
     const mult = Math.max(1, Number(kgMatch[2]) || 1)
-    out.totalGrams = Math.round(Number(kgMatch[1]) * 1000 * mult)
+    out.packGrams = Math.round(Number(kgMatch[1]) * 1000)
+    out.packCount = mult
+    out.totalGrams = out.packGrams * mult
   } else if (lbMatch?.[1]) {
     const mult = Math.max(1, Number(lbMatch[2]) || 1)
-    out.totalGrams = Math.round(Number(lbMatch[1]) * LB_TO_G * mult)
+    out.packGrams = Math.round(Number(lbMatch[1]) * LB_TO_G)
+    out.packCount = mult
+    out.totalGrams = out.packGrams * mult
   } else if (bigGMatch?.[1]) {
     const g = Number(bigGMatch[1].replace(/,/g, ''))
     const mult = Math.max(1, Number(bigGMatch[2]) || 1)
-    if (g >= 200) out.totalGrams = Math.round(g * mult)
+    if (g >= 200) {
+      out.packGrams = Math.round(g)
+      out.packCount = mult
+      out.totalGrams = out.packGrams * mult
+    }
   }
 
   // 3. Serving size (g): "1회 제공량 30g", "1스쿱(32g)", "Serving size 30 g"
@@ -491,10 +588,10 @@ const GEMINI_LIST_URL = 'https://generativelanguage.googleapis.com/v1beta/models
 const geminiUrl = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model.replace(/^models\//, '')}:generateContent`
 const VISION_PROMPT = [
-  'Extract protein supplement purchase/price/nutrition details from this screenshot (Korean or English).',
+  'Extract protein supplement purchase, price, and nutrition details by combining ALL provided screenshots (Korean or English).',
   'Return ONLY a single JSON object (no markdown) with optional keys:',
-  '{"name":string,"brand":string,"flavor":string,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
-  'Convert kg/lb to grams for totalGrams and multiply by pack count (e.g. "700g, 2개" -> 1400). price must be the current selling price as a plain integer in KRW. Omit unknown keys.',
+  '{"name":string,"brand":string,"flavor":string,"packGrams":number,"packCount":number,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
+  'Important: packGrams is the weight of ONE tub/bag in grams, packCount is how many tubs/bags (e.g. "700g, 2개" -> packGrams: 700, packCount: 2, totalGrams: 1400). Convert kg/lb to grams. price is the total selling price in KRW. Omit unknown keys.',
 ].join(' ')
 
 function sanitizeVisionParsed(obj: unknown): ParsedProteinData {
@@ -512,7 +609,14 @@ function sanitizeVisionParsed(obj: unknown): ParsedProteinData {
     const n = Math.round(Number(v) * 10) / 10
     return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
   }
+  out.packGrams = posInt(r.packGrams, 50, 20000)
+  out.packCount = posInt(r.packCount, 1, 50)
   out.totalGrams = posInt(r.totalGrams, 50, 50000)
+  if (out.packGrams && !out.totalGrams) out.totalGrams = out.packGrams * (out.packCount || 1)
+  if (out.totalGrams && !out.packGrams) {
+    const pc = out.packCount || 1
+    out.packGrams = Math.round(out.totalGrams / pc)
+  }
   out.servingG = posDec(r.servingG, 5, 200)
   out.proteinPerServingG = posDec(r.proteinPerServingG, 1, 100)
   out.kcalPerServing = posInt(r.kcalPerServing, 10, 1500)
@@ -558,10 +662,9 @@ async function discoverGeminiFlashModels(apiKey: string, fetchFn: typeof fetch):
   }
 }
 
-/** Calls Google Gemini Flash directly with the user's free API key (with dynamic model discovery & fallback). */
+/** Calls Google Gemini Flash directly with one or more screenshots (price + nutrition label together). */
 export async function parseProteinWithGeminiDirect(
-  base64: string,
-  mimeType: string,
+  images: { base64: string; mimeType: string }[],
   apiKey: string,
   fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<ParseImageResult> {
@@ -569,18 +672,22 @@ export async function parseProteinWithGeminiDirect(
   const queue = [...GEMINI_MODELS]
   let discovered = false
   let lastError = 'gemini-network-error'
+  const parts = [
+    { text: VISION_PROMPT },
+    ...images.map(img => ({ inline_data: { mime_type: img.mimeType, data: img.base64 } })),
+  ]
 
   while (queue.length > 0) {
     const model = queue.shift()!
     if (tried.has(model)) continue
     tried.add(model)
-    const { signal, clear } = withAbortTimeout(25000)
+    const { signal, clear } = withAbortTimeout(30000)
     try {
       const r = await fetchFn(geminiUrl(model), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: VISION_PROMPT }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
+          contents: [{ parts }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0 },
         }),
         ...(signal ? { signal } : {}),
@@ -620,31 +727,37 @@ export async function parseProteinWithGeminiDirect(
 }
 
 /**
- * Parses a purchase receipt / price / nutrition-facts screenshot.
+ * Parses one or more purchase receipt / price / nutrition-facts screenshots together.
  * Order:
  *   1. Direct free Gemini API (BYOK) when a device key is saved (works in standalone APK & browser)
  *   2. Self-hosted server proxy (`POST /api/nutrition/parse-protein-image`)
  *   3. Clean `mode: 'unconfigured'` fallback for pasted-text / manual entry
  */
-export async function parseProteinImage(
-  file: File,
+export async function parseProteinImages(
+  files: readonly File[],
   opts: { apiBase?: string; geminiApiKey?: string; fetchFn?: typeof fetch } = {},
 ): Promise<ParseImageResult> {
+  const list = Array.isArray(files) ? files.filter(Boolean).slice(0, 6) : []
+  if (!list.length) return { parsed: {}, mode: 'unconfigured' }
   const fetchFn = opts.fetchFn || globalThis.fetch
   const base = String(opts.apiBase || '').replace(/\/+$/, '')
   try {
-    const { base64, mimeType } = await fileToCompactBase64(file)
+    const encoded = await Promise.all(list.map(f => fileToCompactBase64(f)))
     const directKey = (opts.geminiApiKey || (await getVisionApiKey()) || '').trim()
     if (directKey) {
-      return await parseProteinWithGeminiDirect(base64, mimeType, directKey, fetchFn)
+      return await parseProteinWithGeminiDirect(encoded, directKey, fetchFn)
     }
 
     const r = await fetchFn(`${base}/api/nutrition/parse-protein-image`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ imageBase64: base64, mimeType }),
-      signal: AbortSignal.timeout?.(20000),
+      body: JSON.stringify({
+        imageBase64: encoded[0]!.base64,
+        mimeType: encoded[0]!.mimeType,
+        images: encoded,
+      }),
+      signal: AbortSignal.timeout?.(25000),
     })
     if (!r.ok) return { parsed: {}, mode: 'unconfigured' }
     const body = (await r.json()) as { mode?: ParseImageResult['mode']; parsed?: ParsedProteinData; message?: string }
@@ -656,4 +769,12 @@ export async function parseProteinImage(
   } catch {
     return { parsed: {}, mode: 'unconfigured' }
   }
+}
+
+/** Convenience wrapper for a single screenshot. */
+export function parseProteinImage(
+  file: File,
+  opts: { apiBase?: string; geminiApiKey?: string; fetchFn?: typeof fetch } = {},
+): Promise<ParseImageResult> {
+  return parseProteinImages([file], opts)
 }
