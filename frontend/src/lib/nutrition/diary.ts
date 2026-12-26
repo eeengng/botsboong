@@ -1,0 +1,290 @@
+// Pure state helpers for S.nutritionDays, S.customFoods, and S.nutritionRecipes.
+// All mutations stamp `_ts` so lib/sync-merge.ts (STAMPED_MAPS) merges multi-device edits cleanly.
+import { uid } from '../format.ts'
+import type { FoodItem, ISODate, MealEntry, MealSlot, NutritionDay, NutritionRecipe, State } from '../../types/model.ts'
+import { cleanMacros, scaleMacros } from './macros.ts'
+
+export const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack']
+
+export const MEAL_SLOT_LABEL: Record<MealSlot, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snacks',
+}
+
+export const WATER_STEP_ML = 250
+
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+
+export interface NormalizedNutritionDay extends NutritionDay {
+  entries: MealEntry[]
+  waterMl: number
+}
+
+/** Normalized day record for `iso` (never mutates `S`). */
+export function dayOf(S: Partial<State> | null | undefined, iso: ISODate): NormalizedNutritionDay {
+  const raw = isMap(S?.nutritionDays) ? S.nutritionDays[iso] : undefined
+  const entries = Array.isArray(raw?.entries) ? raw.entries.filter(e => e && typeof e.id === 'string') : []
+  const waterMl = Number.isFinite(Number(raw?.waterMl)) && Number(raw?.waterMl) > 0 ? Math.round(Number(raw?.waterMl)) : 0
+  return {
+    entries,
+    waterMl,
+    targetOverride: raw?.targetOverride ?? null,
+    _ts: Number(raw?._ts) || 0,
+  }
+}
+
+function ensureDays(s: Partial<State>): Record<ISODate, NutritionDay> {
+  if (!isMap(s.nutritionDays)) s.nutritionDays = {}
+  return s.nutritionDays
+}
+
+/** Logs a food item on `iso` under `slot`. Mutates draft `s`. Returns the created MealEntry. */
+export function addMealEntry(
+  s: Partial<State>,
+  iso: ISODate,
+  slot: MealSlot,
+  food: FoodItem,
+  grams: number,
+  now: number = Date.now(),
+): MealEntry | null {
+  if (!ISO.test(iso) || !food?.name) return null
+  const g = Math.max(1, Math.round(Number(grams) * 10) / 10)
+  const entry: MealEntry = {
+    id: uid(),
+    slot: MEAL_SLOTS.includes(slot) ? slot : 'snack',
+    foodId: food.id || 'custom:' + uid(),
+    name: String(food.name).trim().slice(0, 120),
+    ...(food.brand ? { brand: String(food.brand).trim().slice(0, 80) } : {}),
+    grams: g,
+    macros: scaleMacros(food.per100g, g),
+    at: now,
+  }
+  const days = ensureDays(s)
+  const cur = dayOf(s, iso)
+  days[iso] = {
+    ...cur,
+    entries: [...cur.entries, entry],
+    _ts: now,
+  }
+  return entry
+}
+
+/** Updates an existing logged entry's grams (rescaling macros proportionally). Mutates draft `s`. */
+export function updateMealGrams(
+  s: Partial<State>,
+  iso: ISODate,
+  entryId: string,
+  newGrams: number,
+  now: number = Date.now(),
+): boolean {
+  const g = Math.max(1, Math.round(Number(newGrams) * 10) / 10)
+  const days = ensureDays(s)
+  const cur = dayOf(s, iso)
+  let changed = false
+  const nextEntries = cur.entries.map(e => {
+    if (e.id !== entryId) return e
+    changed = true
+    const ratio = e.grams > 0 ? g / e.grams : 1
+    const scaled = cleanMacros({
+      kcal: e.macros.kcal * ratio,
+      protein: e.macros.protein * ratio,
+      carbs: e.macros.carbs * ratio,
+      fat: e.macros.fat * ratio,
+      ...(e.macros.fiber != null ? { fiber: e.macros.fiber * ratio } : {}),
+      ...(e.macros.sugar != null ? { sugar: e.macros.sugar * ratio } : {}),
+      ...(e.macros.sodium != null ? { sodium: e.macros.sodium * ratio } : {}),
+    })
+    return { ...e, grams: g, macros: scaled }
+  })
+  if (!changed) return false
+  days[iso] = { ...cur, entries: nextEntries, _ts: now }
+  return true
+}
+
+/** Removes a logged meal entry from `iso`. Mutates draft `s` and keeps `_ts` so removal syncs. */
+export function removeMealEntry(s: Partial<State>, iso: ISODate, entryId: string, now: number = Date.now()): boolean {
+  const days = ensureDays(s)
+  const cur = dayOf(s, iso)
+  const next = cur.entries.filter(e => e.id !== entryId)
+  if (next.length === cur.entries.length) return false
+  days[iso] = { ...cur, entries: next, _ts: now }
+  return true
+}
+
+/** Copies entries from `fromIso` into `toIso` (all slots or one specific slot). Mutates draft `s`. */
+export function copyDayMeals(
+  s: Partial<State>,
+  fromIso: ISODate,
+  toIso: ISODate,
+  slot?: MealSlot,
+  now: number = Date.now(),
+): number {
+  if (!ISO.test(fromIso) || !ISO.test(toIso) || fromIso === toIso) return 0
+  const src = dayOf(s, fromIso).entries.filter(e => !slot || e.slot === slot)
+  if (!src.length) return 0
+  const days = ensureDays(s)
+  const dst = dayOf(s, toIso)
+  const copies: MealEntry[] = src.map((e, i) => ({ ...e, id: uid() + i, at: now }))
+  days[toIso] = { ...dst, entries: [...dst.entries, ...copies], _ts: now }
+  return copies.length
+}
+
+/** Increments or decrements water intake (ml) on `iso`. Mutates draft `s`. */
+export function addWater(s: Partial<State>, iso: ISODate, deltaMl: number, now: number = Date.now()): number {
+  if (!ISO.test(iso)) return 0
+  const days = ensureDays(s)
+  const cur = dayOf(s, iso)
+  const next = Math.max(0, Math.min(20000, Math.round((cur.waterMl || 0) + deltaMl)))
+  days[iso] = { ...cur, waterMl: next, _ts: now }
+  return next
+}
+
+/** Saves or updates a custom food in `S.customFoods` (stamped map). Mutates draft `s`. */
+export function saveCustomFood(
+  s: Partial<State>,
+  food: Omit<FoodItem, 'id' | 'source' | '_ts'> & { id?: string; source?: FoodItem['source'] },
+  now: number = Date.now(),
+): FoodItem | null {
+  const name = String(food.name || '').trim().slice(0, 120)
+  if (!name) return null
+  if (!isMap(s.customFoods)) s.customFoods = {}
+  const id = food.id || 'custom:' + uid()
+  const item: FoodItem = {
+    id,
+    name,
+    ...(food.brand ? { brand: String(food.brand).trim().slice(0, 80) } : {}),
+    ...(food.barcode ? { barcode: String(food.barcode).trim().slice(0, 40) } : {}),
+    servingG: Math.max(1, Math.round(Number(food.servingG) || 100)),
+    per100g: cleanMacros(food.per100g),
+    source: food.source || 'custom',
+    _ts: now,
+  }
+  s.customFoods[id] = item
+  return item
+}
+
+/** Marks a custom food deleted with a `{ id, _ts }` tombstone so removal syncs. Mutates draft `s`. */
+export function deleteCustomFood(s: Partial<State>, id: string, now: number = Date.now()): void {
+  if (!isMap(s.customFoods) || !id) return
+  s.customFoods[id] = { id, _ts: now }
+}
+
+/** Active (non-deleted) custom foods, newest first. */
+export function customFoodsOf(S: Partial<State> | null | undefined): FoodItem[] {
+  const map = isMap(S?.customFoods) ? S.customFoods : {}
+  const out: FoodItem[] = []
+  for (const [id, raw] of Object.entries(map)) {
+    if (!raw || typeof raw !== 'object' || !raw.name || !raw.per100g) continue
+    out.push({ ...raw, id })
+  }
+  return out.sort((a, b) => (b._ts || 0) - (a._ts || 0))
+}
+
+/** Extracts unique recently logged foods from `S.nutritionDays` (newest first) for quick re-logging. */
+export function recentFoodsOf(S: Partial<State> | null | undefined, limit: number = 15): FoodItem[] {
+  const map = isMap(S?.nutritionDays) ? S.nutritionDays : {}
+  const dates = Object.keys(map).filter(k => ISO.test(k)).sort().reverse()
+  const seen = new Set<string>()
+  const out: FoodItem[] = []
+  for (const d of dates) {
+    const entries = Array.isArray(map[d]?.entries) ? [...map[d].entries!].reverse() : []
+    for (const e of entries) {
+      const key = e.foodId || e.name.toLowerCase()
+      if (seen.has(key) || !(e.grams > 0)) continue
+      seen.add(key)
+      const factor = 100 / e.grams
+      out.push({
+        id: e.foodId,
+        name: e.name,
+        ...(e.brand ? { brand: e.brand } : {}),
+        servingG: Math.round(e.grams),
+        per100g: cleanMacros({
+          kcal: e.macros.kcal * factor,
+          protein: e.macros.protein * factor,
+          carbs: e.macros.carbs * factor,
+          fat: e.macros.fat * factor,
+          ...(e.macros.fiber != null ? { fiber: e.macros.fiber * factor } : {}),
+          ...(e.macros.sugar != null ? { sugar: e.macros.sugar * factor } : {}),
+          ...(e.macros.sodium != null ? { sodium: e.macros.sodium * factor } : {}),
+        }),
+        source: 'custom',
+        _ts: e.at,
+      })
+      if (out.length >= limit) return out
+    }
+  }
+  return out
+}
+
+/** Saves a custom recipe into `S.nutritionRecipes` (stamped map). Mutates draft `s`. */
+export function saveRecipe(
+  s: Partial<State>,
+  recipe: Omit<NutritionRecipe, 'id' | '_ts'> & { id?: string },
+  now: number = Date.now(),
+): NutritionRecipe | null {
+  const name = String(recipe.name || '').trim().slice(0, 120)
+  const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients.filter(i => i && i.grams > 0) : []
+  if (!name || !ingredients.length) return null
+  if (!isMap(s.nutritionRecipes)) s.nutritionRecipes = {}
+  const id = recipe.id || 'recipe:' + uid()
+  const item: NutritionRecipe = {
+    id,
+    name,
+    servings: Math.max(1, Math.round(Number(recipe.servings) || 1)),
+    ingredients,
+    _ts: now,
+  }
+  s.nutritionRecipes[id] = item
+  return item
+}
+
+/** Marks a recipe deleted with a tombstone so removal syncs. */
+export function deleteRecipe(s: Partial<State>, id: string, now: number = Date.now()): void {
+  if (!isMap(s.nutritionRecipes) || !id) return
+  s.nutritionRecipes[id] = { id, _ts: now }
+}
+
+/** Active (non-deleted) recipes, newest first. */
+export function recipesOf(S: Partial<State> | null | undefined): NutritionRecipe[] {
+  const map = isMap(S?.nutritionRecipes) ? S.nutritionRecipes : {}
+  const out: NutritionRecipe[] = []
+  for (const [id, raw] of Object.entries(map)) {
+    if (!raw || typeof raw !== 'object' || !raw.name || !Array.isArray(raw.ingredients) || !raw.ingredients.length) continue
+    out.push({ ...raw, id })
+  }
+  return out.sort((a, b) => (b._ts || 0) - (a._ts || 0))
+}
+
+/** Converts a NutritionRecipe into a single loggable FoodItem (servingG = one serving's weight). */
+export function recipeToFoodItem(r: NutritionRecipe): FoodItem | null {
+  const ingredients = Array.isArray(r.ingredients) ? r.ingredients : []
+  let totalG = 0, kcal = 0, protein = 0, carbs = 0, fat = 0
+  for (const ing of ingredients) {
+    const g = Number(ing.grams) || 0
+    if (g <= 0) continue
+    totalG += g
+    const m = scaleMacros(ing.per100g, g)
+    kcal += m.kcal; protein += m.protein; carbs += m.carbs; fat += m.fat
+  }
+  if (totalG <= 0 || !r.name) return null
+  const factor = 100 / totalG
+  const servings = Math.max(1, Number(r.servings) || 1)
+  return {
+    id: r.id,
+    name: r.name,
+    servingG: Math.round(totalG / servings),
+    per100g: cleanMacros({ kcal: kcal * factor, protein: protein * factor, carbs: carbs * factor, fat: fat * factor }),
+    source: 'recipe',
+    _ts: r._ts,
+  }
+}
+
+/** Shifts an ISO calendar date ('YYYY-MM-DD') by `deltaDays` without timezone drift. */
+export function shiftISO(iso: ISODate, deltaDays: number): ISODate {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + deltaDays))
+  return dt.toISOString().slice(0, 10)
+}

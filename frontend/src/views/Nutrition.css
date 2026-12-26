@@ -1,0 +1,270 @@
+/* Built-in Nutrition tracker (views/Nutrition.tsx & components/NutritionHomeCard.tsx) */
+.nut-head-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.nut-date-label {
+  font-weight: 600;
+  font-size: var(--fs-subhead);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nut-kcal-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nut-kcal-big {
+  font-size: clamp(26px, 6vw, 34px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.nut-kcal-sub {
+  font-size: var(--fs-footnote);
+  color: var(--label-2);
+}
+.nut-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.nut-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+.nut-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.nut-macro {
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.nut-macro-lbl {
+  font-size: var(--fs-caption);
+  color: var(--label-2);
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.nut-macro-val {
+  font-size: var(--fs-subhead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.nut-macro-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.nut-water {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sep);
+  flex-wrap: wrap;
+}
+.nut-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nut-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.nut-entry-main {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nut-entry-name {
+  font-weight: 500;
+  font-size: var(--fs-subhead);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nut-entry-meta {
+  font-size: var(--fs-caption);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.nut-entry-kcal {
+  font-weight: 600;
+  font-size: var(--fs-subhead);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nut-search-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.nut-search-bar input {
+  flex: 1;
+  min-width: 0;
+}
+.nut-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 44vh;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.nut-res-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sep);
+  background: var(--surface-2);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nut-res-row:active {
+  transform: scale(0.99);
+}
+.nut-src-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--label-2);
+  margin-inline-end: 6px;
+}
+.nut-src-badge.kr {
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  color: var(--green);
+}
+.nut-src-badge.off {
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+  color: var(--blue);
+}
+.nut-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.nut-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.nut-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  color: var(--label-2);
+}
+.nut-home-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.nut-home-m {
+  font-size: var(--fs-caption);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.nut-home-m b {
+  color: var(--label);
+  font-weight: 600;
+}
+.nut-upload-box {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px dashed var(--sep);
+  background: var(--surface-2);
+  margin-bottom: 10px;
+}
+.nut-upload-preview {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: 8px;
+  margin-top: 8px;
+  background: var(--surface-3);
+}
+.nut-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--sep);
+  background: var(--surface-2);
+  color: var(--label);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: var(--fs-footnote);
+  resize: vertical;
+}
+.nut-cost-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--green) 12%, var(--surface-2));
+  margin-bottom: 10px;
+}
+.nut-cost-big {
+  font-size: var(--fs-title2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.nut-rank-best {
+  border: 1px solid color-mix(in srgb, var(--green) 45%, var(--sep));
+}
+.nut-rank-num {
+  display: inline-block;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--label-2);
+  margin-inline-end: 6px;
+}

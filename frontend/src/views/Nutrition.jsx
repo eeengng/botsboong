@@ -1,0 +1,270 @@
+// Built-in Nutrition diary screen (/nutrition): opened from the Home Nutrition card.
+// Displays daily calorie & macro targets (integrated with openGym weight & workouts),
+// water intake, and four meal slots with MFDS + Open Food Facts search & barcode logging.
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { fmtDate, todayISO } from '../lib/format.ts'
+import { t } from '../lib/i18n.js'
+import { dayTotals, slotTotals } from '../lib/nutrition/macros.ts'
+import { computeNutritionTarget } from '../lib/nutrition/tdee.ts'
+import {
+  MEAL_SLOTS, MEAL_SLOT_LABEL, WATER_STEP_ML, addWater, copyDayMeals,
+  dayOf, removeMealEntry, shiftISO, updateMealGrams,
+} from '../lib/nutrition/diary.ts'
+import { FoodSearchSheet } from '../components/FoodSearchSheet.jsx'
+import { NutritionSettingsSheet } from '../components/NutritionSettingsSheet.jsx'
+import { ProteinInventoryTab } from '../components/ProteinInventoryTab.jsx'
+import { ProteinCompareTab } from '../components/ProteinCompareTab.jsx'
+import Icon from '../components/Icon.jsx'
+import { Button, NumberField, Segmented } from '../components/ui.jsx'
+import './Nutrition.css'
+
+const pct = (v, target) => {
+  if (!(target > 0)) return '0%'
+  return Math.min(100, Math.round((v / target) * 100)) + '%'
+}
+
+function EditGramsSheet({ iso, entry, close }) {
+  const [grams, setGrams] = useState(entry.grams)
+  const save = () => {
+    useStore.getState().update(s => {
+      updateMealGrams(s, iso, entry.id, Math.max(1, grams || 1))
+    })
+    close()
+  }
+  return (
+    <>
+      <h3>{entry.name}</h3>
+      <label className="nut-field" style={{ marginBottom: 14 }}>
+        <span>{t('Amount (g)')}</span>
+        <NumberField decimal value={grams} onChange={v => setGrams(v || 0)} />
+      </label>
+      <div className="row" style={{ gap: 8 }}>
+        <Button variant="tinted" onClick={close} style={{ flex: 1 }}>{t('Cancel')}</Button>
+        <Button variant="primary" onClick={save} style={{ flex: 1 }}>{t('Save')}</Button>
+      </div>
+    </>
+  )
+}
+
+export default function Nutrition() {
+  const nav = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const S = useStore(st => st.S)
+  const [iso, setIso] = useState(todayISO())
+  const [viewTab, setViewTab] = useState(params.get('tab') || 'diary')
+
+  const day = dayOf(S, iso)
+  const totals = dayTotals(day)
+  const target = computeNutritionTarget(S, iso)
+  const left = target.kcal - totals.kcal
+  const over = left < 0
+  const isToday = iso === todayISO()
+
+  const openAdd = (slot = 'lunch') => {
+    useUI.getState().openSheet(close => (
+      <FoodSearchSheet iso={iso} initialSlot={slot} close={close} />
+    ))
+  }
+
+  const openSettings = () => {
+    useUI.getState().openSheet(close => <NutritionSettingsSheet close={close} />)
+  }
+
+  const openEdit = entry => {
+    useUI.getState().openSheet(close => <EditGramsSheet iso={iso} entry={entry} close={close} />)
+  }
+
+  useEffect(() => {
+    if (params.get('add') === '1') {
+      setParams({}, { replace: true })
+      openAdd('lunch')
+    }
+  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copyYesterday = () => {
+    const prev = shiftISO(iso, -1)
+    let copied = 0
+    useStore.getState().update(s => {
+      copied = copyDayMeals(s, prev, iso)
+    })
+    useUI.getState().toast(copied > 0 ? t('Copied {0} items from yesterday', String(copied)) : t('Nothing logged yesterday'))
+  }
+
+  return (
+    <div className="narrow">
+      <div className="hdr">
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="iconbtn" onClick={() => nav('/home')} aria-label={t('Back')}>
+            <Icon name="chevronLeft" />
+          </button>
+          <div>
+            <h1>{t('Nutrition')}</h1>
+            <div className="sub">{isToday ? t('Today') : fmtDate(iso, true)}</div>
+          </div>
+        </div>
+        <button type="button" className="iconbtn" onClick={openSettings} aria-label={t('Nutrition goals')}>
+          <Icon name="gear" />
+        </button>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <Segmented
+          of={t('Nutrition')}
+          value={viewTab}
+          onChange={setViewTab}
+          options={[
+            { value: 'diary', label: t('Diary') },
+            { value: 'stock', label: t('Protein stock') },
+            { value: 'compare', label: t('Value compare') },
+          ]}
+        />
+      </div>
+
+      {viewTab === 'stock' ? (
+        <ProteinInventoryTab iso={iso} />
+      ) : viewTab === 'compare' ? (
+        <ProteinCompareTab />
+      ) : (
+        <>
+      <div className="card">
+        <div className="nut-head-date">
+          <button type="button" className="iconbtn" onClick={() => setIso(d => shiftISO(d, -1))} aria-label={t('Previous day')}>
+            <Icon name="chevronLeft" />
+          </button>
+          <div className="nut-date-label">
+            <span>{isToday ? t('Today') : fmtDate(iso, true)}</span>
+            {!isToday && (
+              <Button size="sm" variant="ghost" onClick={() => setIso(todayISO())}>{t('Today')}</Button>
+            )}
+          </div>
+          <button type="button" className="iconbtn" onClick={() => setIso(d => shiftISO(d, 1))} aria-label={t('Next day')}>
+            <Icon name="chevronRight" />
+          </button>
+        </div>
+
+        <div className="nut-kcal-row">
+          <div>
+            <span className="nut-kcal-big">{totals.kcal}</span>
+            <span className="nut-kcal-sub"> / {target.kcal} kcal</span>
+          </div>
+          <span className="tag" style={{ color: over ? 'var(--orange)' : 'var(--green)', background: 'var(--surface-2)' }}>
+            {over ? t('{0} kcal over target', String(Math.abs(left))) : t('{0} kcal remaining', String(left))}
+          </span>
+        </div>
+
+        {target.workoutKcal > 0 && (
+          <div className="small muted" style={{ marginTop: 4 }}>
+            {t('Includes +{0} kcal from today’s training', String(target.workoutKcal))}
+          </div>
+        )}
+
+        <div className="nut-bar-track" aria-hidden="true">
+          <div
+            className="nut-bar-fill"
+            style={{ width: pct(totals.kcal, target.kcal), background: over ? 'var(--orange)' : 'var(--green)' }}
+          />
+        </div>
+
+        <div className="nut-macros">
+          <div className="nut-macro">
+            <div className="nut-macro-lbl"><span>{t('Protein')}</span><span>{target.protein}g</span></div>
+            <div className="nut-macro-val">{totals.protein}g</div>
+            <div className="nut-macro-track">
+              <div className="nut-bar-fill" style={{ width: pct(totals.protein, target.protein), background: 'var(--teal)' }} />
+            </div>
+          </div>
+          <div className="nut-macro">
+            <div className="nut-macro-lbl"><span>{t('Carbs')}</span><span>{target.carbs}g</span></div>
+            <div className="nut-macro-val">{totals.carbs}g</div>
+            <div className="nut-macro-track">
+              <div className="nut-bar-fill" style={{ width: pct(totals.carbs, target.carbs), background: 'var(--blue)' }} />
+            </div>
+          </div>
+          <div className="nut-macro">
+            <div className="nut-macro-lbl"><span>{t('Fat')}</span><span>{target.fat}g</span></div>
+            <div className="nut-macro-val">{totals.fat}g</div>
+            <div className="nut-macro-track">
+              <div className="nut-bar-fill" style={{ width: pct(totals.fat, target.fat), background: 'var(--orange)' }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="nut-water">
+          <div>
+            <div className="small muted">{t('Water')}</div>
+            <div style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{totals.waterMl} ml</div>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <Button size="sm" variant="tinted" onClick={() => useStore.getState().update(s => addWater(s, iso, -WATER_STEP_ML))}>
+              -{WATER_STEP_ML}
+            </Button>
+            <Button size="sm" variant="tinted" onClick={() => useStore.getState().update(s => addWater(s, iso, WATER_STEP_ML))}>
+              +{WATER_STEP_ML} ml
+            </Button>
+            <Button size="sm" variant="tinted" onClick={() => useStore.getState().update(s => addWater(s, iso, 500))}>
+              +500 ml
+            </Button>
+          </div>
+        </div>
+
+        <div className="row" style={{ gap: 8, marginTop: 12 }}>
+          <Button variant="primary" icon="plus" onClick={() => openAdd('lunch')} style={{ flex: 1 }}>
+            {t('Add food')}
+          </Button>
+          <Button variant="tinted" onClick={copyYesterday}>
+            {t('Copy yesterday')}
+          </Button>
+        </div>
+      </div>
+
+      {MEAL_SLOTS.map(slot => {
+        const entries = (day.entries || []).filter(e => e.slot === slot)
+        const st = slotTotals(day, slot)
+        return (
+          <div className="card" key={slot}>
+            <div className="row between">
+              <div>
+                <div style={{ fontWeight: 600 }}>{t(MEAL_SLOT_LABEL[slot])}</div>
+                <div className="small muted">
+                  {st.kcal} kcal · P {st.protein}g · C {st.carbs}g · F {st.fat}g
+                </div>
+              </div>
+              <Button size="sm" variant="tinted" icon="plus" onClick={() => openAdd(slot)}>
+                {t('Add')}
+              </Button>
+            </div>
+
+            {entries.length > 0 && (
+              <div className="nut-slot-list">
+                {entries.map(entry => (
+                  <div className="nut-entry" key={entry.id}>
+                    <button type="button" className="nut-entry-main" onClick={() => openEdit(entry)}>
+                      <div className="nut-entry-name">{entry.name}</div>
+                      <div className="nut-entry-meta">
+                        {entry.grams}g · P {entry.macros.protein}g · C {entry.macros.carbs}g · F {entry.macros.fat}g
+                      </div>
+                    </button>
+                    <span className="nut-entry-kcal">{entry.macros.kcal} kcal</span>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Delete')}
+                      onClick={() => useStore.getState().update(s => removeMealEntry(s, iso, entry.id))}
+                    >
+                      <Icon name="xmark" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+        </>
+      )}
+    </div>
+  )
+}

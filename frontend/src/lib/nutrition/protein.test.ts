@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  calibrateProteinRemaining, deleteCompareItem, deleteProteinItem, estimateProteinStock,
+  parseProteinImage, parseProteinText, promoteCompareToInventory, proteinCompareOf,
+  proteinInventoryOf, proteinMetrics, proteinToFoodItem, saveCompareItem, saveProteinItem,
+} from './protein.ts'
+import { addMealEntry } from './diary.ts'
+import type { State } from '../../types/model.ts'
+
+describe('proteinMetrics (단성비: cost per 20g protein)', () => {
+  it('computes protein percentage, total protein, and KRW per 20g protein accurately', () => {
+    // Myprotein Impact Whey 2.5kg, 30g serving -> 21g protein, 65,000 KRW
+    // Total protein = (2500 / 30) * 21 = 1750g -> per 20g = (65000 / 1750) * 20 = 743 KRW
+    const m = proteinMetrics({ totalGrams: 2500, servingG: 30, proteinPerServingG: 21, price: 65000 })
+    expect(m.proteinPct).toBe(70)
+    expect(m.totalProteinG).toBe(1750)
+    expect(m.pricePer20gProtein).toBe(743)
+    expect(m.grade).toBe('great')
+
+    // Premium WPI 1kg, 30g serving -> 25g protein, 70,000 KRW -> per 20g = 1,680 KRW
+    const prem = proteinMetrics({ totalGrams: 1000, servingG: 30, proteinPerServingG: 25, price: 70000 })
+    expect(prem.pricePer20gProtein).toBe(1680)
+    expect(prem.grade).toBe('premium')
+  })
+
+  it('sorts comparison items by best cost per 20g protein and promotes to inventory', () => {
+    const s: Partial<State> = {}
+    const a = saveCompareItem(s, { name: '프리미엄 WPI', totalGrams: 1000, servingG: 30, proteinPerServingG: 24, price: 68000 }, 100)
+    const b = saveCompareItem(s, { name: '임팩트 웨이', totalGrams: 2500, servingG: 30, proteinPerServingG: 21, price: 65000 }, 200)
+    const ranked = proteinCompareOf(s)
+    expect(ranked.map(x => x.id)).toEqual([b!.id, a!.id])
+
+    const inv = promoteCompareToInventory(s, ranked[0]!, 300)
+    expect(inv?.name).toBe('임팩트 웨이')
+    expect(proteinInventoryOf(s)).toHaveLength(1)
+
+    deleteCompareItem(s, a!.id, 400)
+    expect(proteinCompareOf(s)).toHaveLength(1)
+  })
+})
+
+describe('protein stock estimation linked with nutritionDays', () => {
+  it('subtracts logged protein servings from stock, estimates days left, and supports calibration', () => {
+    const s: Partial<State> = {}
+    const tub = saveProteinItem(s, {
+      name: '옵티멈 뉴트리션 골드스탠다드 웨이',
+      brand: 'ON',
+      flavor: '더블리치초콜릿',
+      totalGrams: 900,
+      servingG: 30,
+      proteinPerServingG: 24,
+      kcalPerServing: 120,
+      price: 48000,
+      purchasedDate: '2026-12-20',
+      purchasedAt: 1000,
+    }, 1000)!
+
+    const food = proteinToFoodItem(tub)!
+    expect(food.id).toBe('protein:' + tub.id)
+    expect(food.servingG).toBe(30)
+
+    // Log 60g/day for 5 days (300g consumed out of 900g -> 600g left, 20 servings left)
+    for (const d of ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26']) {
+      addMealEntry(s, d, 'snack', food, 60, 5000)
+    }
+    // Entry before purchasedDate should NOT be subtracted
+    addMealEntry(s, '2026-12-19', 'snack', food, 60, 500)
+
+    const est = estimateProteinStock(s, tub, '2026-12-26')
+    expect(est.consumedGrams).toBe(300)
+    expect(est.remainingGrams).toBe(600)
+    expect(est.servingsLeft).toBe(20)
+    expect(est.remainingPct).toBe(67)
+    expect(est.avgDailyGrams).toBeGreaterThan(0)
+    expect(est.estimatedDaysLeft).toBeGreaterThan(0)
+    expect(est.lowStock).toBe(false)
+
+    // Calibrate physical remaining amount to 120g (4 servings -> lowStock = true)
+    expect(calibrateProteinRemaining(s, tub.id, 120, '2026-12-26', 9000)).toBe(true)
+    const updated = proteinInventoryOf(s)[0]!
+    const afterCal = estimateProteinStock(s, updated, '2026-12-26')
+    expect(afterCal.remainingGrams).toBe(120)
+    expect(afterCal.servingsLeft).toBe(4)
+    expect(afterCal.lowStock).toBe(true)
+
+    deleteProteinItem(s, tub.id, 10000)
+    expect(proteinInventoryOf(s)).toHaveLength(0)
+  })
+})
+
+describe('parseProteinText & parseProteinImage', () => {
+  it('extracts name, price, weight, serving size, and protein from Korean receipt/label text', () => {
+    const sample = `
+      마이프로틴 임팩트 웨이 프로틴 2.5kg 초콜릿 브라우니
+      결제금액 64,900원
+      1회 제공량 30g
+      열량 114kcal 단백질 21g 탄수화물 2.5g 지방 1.9g
+    `
+    const parsed = parseProteinText(sample)
+    expect(parsed.name).toContain('마이프로틴')
+    expect(parsed.price).toBe(64900)
+    expect(parsed.totalGrams).toBe(2500)
+    expect(parsed.servingG).toBe(30)
+    expect(parsed.proteinPerServingG).toBe(21)
+    expect(parsed.kcalPerServing).toBe(114)
+    expect(parsed.carbsPerServingG).toBe(2.5)
+    expect(parsed.fatPerServingG).toBe(1.9)
+
+    // Multi-pack + lb test
+    const pack = parseProteinText('옵티멈 골드스탠다드 5lb\n판매가 89,000원\n1스쿱(31g) 단백질 24g')
+    expect(pack.totalGrams).toBe(2268)
+    expect(pack.servingG).toBe(31)
+    expect(pack.proteinPerServingG).toBe(24)
+    expect(pack.price).toBe(89000)
+  })
+
+  it('calls server image parser and gracefully falls back when unconfigured', async () => {
+    const fakeFile = new File([new Uint8Array([1, 2, 3])], 'receipt.jpg', { type: 'image/jpeg' })
+    const okFetch = vi.fn(async () => new Response(JSON.stringify({
+      mode: 'ai',
+      parsed: { name: 'WPI 프로틴', totalGrams: 2000, servingG: 30, proteinPerServingG: 24, price: 59000 },
+    }), { status: 200 })) as unknown as typeof fetch
+
+    const res = await parseProteinImage(fakeFile, { fetchFn: okFetch })
+    expect(res.mode).toBe('ai')
+    expect(res.parsed.price).toBe(59000)
+
+    const offlineFetch = vi.fn(async () => { throw new Error('offline') }) as unknown as typeof fetch
+    const fallback = await parseProteinImage(fakeFile, { fetchFn: offlineFetch })
+    expect(fallback.mode).toBe('unconfigured')
+
+    // Direct free Gemini BYOK mode (no backend server required)
+    const geminiFetch = vi.fn(async (url: string | URL | Request) => {
+      expect(String(url)).toContain('generativelanguage.googleapis.com')
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ name: '마이프로틴', totalGrams: 2500, servingG: 30, proteinPerServingG: 21, price: 62000 }) }] } }],
+      }), { status: 200 })
+    }) as unknown as typeof fetch
+    const direct = await parseProteinImage(fakeFile, { geminiApiKey: 'AIzaTestKey', fetchFn: geminiFetch })
+    expect(direct.mode).toBe('ai')
+    expect(direct.parsed.name).toBe('마이프로틴')
+    expect(direct.parsed.price).toBe(62000)
+  })
+})
