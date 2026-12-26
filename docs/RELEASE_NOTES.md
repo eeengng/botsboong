@@ -1,0 +1,43 @@
+# 📋 Botsboong Helper 버전별 업데이트 내역 (Release Notes)
+
+각 버전 태그를 클릭하면 해당 시점의 코드와 릴리즈 페이지로 바로 이동할 수 있습니다.
+
+---
+
+## [v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) — `Botsboong Helper` 리브랜딩 · 체성분 대시보드 · 최근 주차 루틴 자동 등록 (최신)
+* **브랜딩 변경 (`Botsboong Helper`):**
+  * 웹 타이틀·매니페스트(`manifest.json`)·로고 락업(`BrandLogo.jsx`)·홈 헤더·Capacitor/Android 앱 이름을 **`Botsboong Helper`**로 통일
+* **체성분 추적 대시보드 (`/body-composition`):**
+  * **감량 퀄리티 리포트 배너:** 초기 대비 총 감량 중 순수 체지방 감량 비중(%)과 수분·근육 비중을 2색 프로그레스 바로 시각화
+  * **체성분 리포트 사진 자동 등록:** 샤오미 홈·인바디 캡처 다중 선택 시 무료 Gemini API 키(프로틴 탭과 공유)로 체중·BMI·체지방률·체지방량·골격근량 자동 추출 및 기존 `체중(bodyweight)` 기록과 자동 동기화
+  * **5대 핵심 KPI 카드 & 인터랙티브 추세 차트:** 체중·BMI·체지방량·체지방률·골격근량 탭 전환 및 기간 필터(`전체` / `최근 14회` / `최근 7회`)
+  * **주차별 감량 궤적 · 날짜별 상세 테이블 · 단건 수동 입력 · CSV 일괄 병합/백업**
+  * Home 및 Stats 체중 카드에서 **`체성분 대시보드`** 버튼으로 1탭 진입
+* **타 앱 운동기록 마이그레이션 → 최근 주차 루틴 자동 등록:**
+  * FitNotes, Strong, Hevy, CSV 등 운동기록 업로드 시 **가장 최근 7일 구간의 요일별 세션을 자동 인식**해 워밍업 제외 세트/대표 반복수로 루틴 생성 및 `S.week` 주간 계획 자동 배치 (중복 루틴 방지 및 미리보기 스위치 제공)
+
+---
+
+## [v1.1.0](https://github.com/eeengng/botsboong/releases/tag/v1.1.0) — CI 안정화 & 한국어 중심 문서 개편
+* **GitHub Actions CI 안정화:**
+  * Windows 초기 커밋 시 누락된 `frontend/android/gradlew` 및 `web/*.sh` 실행 권한(`+x`) 복원
+  * `Tests` 워크플로우의 `actions/checkout`에 `fetch-depth: 2` 적용해 `dorny/paths-filter` 권한 오류 해결
+* **한국어 중심 `README.md` 전면 개편:**
+  * 핵심 차별화 기능(식단·식약처 DB·프로틴 재고·단성비·APK 다운로드) 전면 배치 및 AGPL-3.0 / openGym·OpenNutriTracker 오픈소스 크레딧 정리
+
+---
+
+## [v1.0.0](https://github.com/eeengng/botsboong/releases/tag/v1.0.0) — 운동 × 식단 통합 MVP · 프로틴 재고 · 단성비 · Android APK CI
+* **스마트 식단 관리 (`/nutrition` · Home 카드 진입):**
+  * 최신 체중 기반 BMR/TDEE 자동 계산 및 **운동일 소모 칼로리 자동 가산**
+  * **한국 식약처 공공데이터(MFDS)** + **Open Food Facts** 통합 검색 + 모바일 바코드 스캔(ML Kit)
+  * 최근 음식·내 음식·레시피 조합·어제 식단 복사·수분 섭취 기록
+* **프로틴 보충제 재고 추정 & 무료 Gemini 스크린샷 자동 인식:**
+  * 구매내역·영양성분 스크린샷 업로드 시 앱 내 무료 Gemini API(BYOK, 서버 불필요 · 최신 Flash 모델 자동 탐색) 또는 텍스트 붙여넣기로 제품명·총 중량(멀티팩 합산)·가격·단백질 자동 추출
+  * 식단 기록(`1스쿱 식단 기록`)과 연계해 남은 중량·남은 스쿱·예상 소진일 자동 계산 및 재주문 알림·잔량 보정 제공
+* **단성비(단백질 20g당 가격) 비교 탭:**
+  * 단백질 20g당 가격 자동 랭킹, 초가성비 배지, 단백질 함량(%), 1스쿱당 가격 비교 및 `구매 완료 → 재고 등록` 1탭 전환
+* **통계 · AI 코치 · MCP · Android APK CI:**
+  * Stats → Body 30일 체중 × 섭취 칼로리·단백질 상관 차트
+  * AI 코치(최근 14일 식단 요약) 및 MCP 도구(`get_nutrition_summary`) 연동
+  * GitHub Actions Android Debug APK 자동 빌드 워크플로우(`.github/workflows/android-debug.yml`) 및 29개 언어팩 동기화

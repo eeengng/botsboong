@@ -6,7 +6,7 @@
 
 구독 없음 · 광고 없음 · 개인정보 수집 없음 · Android 네이티브 앱 & 셀프호스팅 지원
 
-[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [🤖 Android APK 다운로드 (Actions)](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml) · [📄 라이선스 (AGPL-3.0)](LICENSE)
+[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [📋 버전별 업데이트 내역](docs/RELEASE_NOTES.md) · [🏷️ GitHub Releases](https://github.com/eeengng/botsboong/releases) · [🤖 Android APK 다운로드](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml) · [📄 라이선스 (AGPL-3.0)](LICENSE)
 
 </div>
 
@@ -30,11 +30,25 @@
 * 여러 보충제 후보의 가격·영양성분 스크린샷이나 정보를 등록하면 **단백질 20g당 가격(원)**을 자동 계산해 **가장 가성비 좋은 순서대로 랭킹**을 매겨줍니다.
 * **#1 초가성비 배지**, **단백질 함량(%)**, **1스쿱당 가격**, **총 스쿱 수**를 한눈에 비교하고, 구매를 결정한 제품은 **`구매 완료 → 재고 등록`** 버튼 한 번으로 프로틴 재고 탭에 바로 옮길 수 있습니다.
 
-### 4. 🏋️ 강력한 근력 운동 트래킹 · 통계 · AI 코치
+### 4. 🏋️ 강력한 근력 운동 트래킹 · 체성분 대시보드 · 마이그레이션
+* **체성분 추적 대시보드 (`/body-composition`):** 샤오미 홈·인바디 캡처 다중 업로드(무료 Gemini 자동 추출), **감량 퀄리티 리포트(순수 체지방 감량 비중 %)**, 5대 핵심 KPI(체중·BMI·체지방량·체지방률·골격근량) 추세 차트, 주차별 감량 궤적, CSV 병합·백업을 제공합니다.
+* **타 앱 운동기록 마이그레이션 → 최근 주차 루틴 자동 등록:** FitNotes·Strong·Hevy·CSV 운동기록을 업로드하면 가장 최근 7일간의 요일별 세션을 자동 인식해 내 주간 운동 루틴(`S.week`)에 한 번에 등록합니다.
 * **5,600+ 운동 카탈로그 & 점진적 과부하 엔진:** 요일별/로테이션 루틴, 자동 중량 증량(Linear, Double/Triple Progression 등), 추정 1RM, 원판 계산기, 근육별 볼륨/회복 맵을 지원합니다.
 * **30일 체중 × 섭취량 상관 차트 (`Stats → Body`):** 최근 30일 칼로리·단백질 섭취 곡선(목표선 포함)과 단백질 달성률, 동일 기간 체중 변화를 함께 분석합니다.
 * **통합 AI 코치 & MCP 서버:** 최근 14일 식단 요약과 프로틴 재고 추정치를 AI 코치 및 MCP 도구(`get_nutrition_summary`)에 연동해 운동·영양을 종합 코칭받을 수 있습니다.
 * **모듈형 UX & 멀티 디바이스 동기화:** `설정 → 모듈`에서 필요한 기능만 켜고 끌 수 있으며, 셀프호스팅 서버 연결 시 Passkey 로그인 및 필드 단위 충돌 없는 기기 간 동기화를 지원합니다.
+
+---
+
+## 🏷️ 버전별 업데이트 내역
+
+각 버전을 클릭하면 해당 버전의 **GitHub Release 페이지(변경사항 및 소스 스냅샷)**로 바로 이동합니다. 전체 상세 내역은 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)에서 확인할 수 있습니다.
+
+| 버전 | 주요 업데이트 내용 | 바로가기 |
+| :--- | :--- | :---: |
+| **[v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** *(최신)* | **`Botsboong Helper` 리브랜딩** · **체성분 추적 대시보드** (감량 퀄리티 리포트·샤오미/인바디 Gemini 사진 자동 추출·5대 KPI·주차별 궤적·CSV) · **타 앱 운동기록 임포트 시 최근 주차 루틴 자동 추가** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
+| **[v1.1.0](https://github.com/eeengng/botsboong/releases/tag/v1.1.0)** | GitHub Actions CI 안정화 (`gradlew` 실행 권한·`paths-filter` 수정) · 한국어 중심 `README.md` 개편 | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.1.0) |
+| **[v1.0.0](https://github.com/eeengng/botsboong/releases/tag/v1.0.0)** | 운동 × 식단 통합 MVP (식약처 MFDS·Open Food Facts·바코드 스캔·동적 운동 칼로리) · 프로틴 재고 추정 & 무료 Gemini 스크린샷 인식 · **단성비(단백질 20g당 가격) 비교 탭** · 30일 체중×섭취 차트 · AI 코치/MCP 연동 · Android APK 자동 빌드 CI | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.0.0) |
 
 ---
 
