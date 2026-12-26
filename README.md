@@ -1,399 +1,105 @@
 <div align="center">
 
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.png">
-  <img src="assets/readme/hero-dark.png" alt="openGym: the gym tracker you host yourself" width="100%">
-</picture>
-</p>
+# 🏋️‍♂️ botsboong — 운동 · 식단 · 프로틴 단성비 올인원 피트니스 앱
 
-<a href="https://discord.gg/e62jY6fwVb"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2Fe62jY6fwVb%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&suffix=%20members&label=Discord&logo=discord&logoColor=white&style=flat-square&labelColor=0c0e12&color=a3e635" alt="Discord"></a>
-<a href="https://github.com/DuarteSantos8/openGym/stargazers"><img src="https://img.shields.io/github/stars/DuarteSantos8/openGym?logo=github&logoColor=white&label=stars&style=flat-square&labelColor=0c0e12&color=a3e635" alt="Stars"></a>
-<a href="https://github.com/DuarteSantos8/openGym/releases"><img src="https://img.shields.io/github/v/release/DuarteSantos8/openGym?label=release&style=flat-square&labelColor=0c0e12&color=a3e635" alt="Release"></a>
-<a href="https://github.com/DuarteSantos8/openGym/releases"><img src="https://img.shields.io/github/downloads/DuarteSantos8/openGym/total?label=downloads&style=flat-square&labelColor=0c0e12&color=a3e635" alt="Downloads"></a>
-<a href="https://github.com/DuarteSantos8/openGym/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/DuarteSantos8/openGym/test.yml?branch=main&label=tests&style=flat-square&labelColor=0c0e12&color=a3e635" alt="Tests"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-a3e635?style=flat-square&labelColor=0c0e12&color=a3e635" alt="AGPL-3.0"></a>
+**근력 운동 기록부터 한국 식약처(MFDS) 식단 관리, 프로틴 재고 자동 추정, 단백질 20g당 단성비 비교까지 하나로 통합한 프라이버시 중심 피트니스 애플리케이션**
 
-<a href="https://apps.apple.com/app/id6822275400"><img src="website/app-store-badge.svg" alt="Download on the App Store" height="40"></a>
-<a href="https://github.com/DuarteSantos8/openGym/releases/latest"><img src="assets/readme/badge-android.svg" alt="Download the Android APK" height="40"></a>
-<a href="docs/SELF_HOSTING.md"><img src="assets/readme/badge-selfhost.svg" alt="Self-host with Docker" height="40"></a>
+구독 없음 · 광고 없음 · 개인정보 수집 없음 · Android 네이티브 앱 & 셀프호스팅 지원
 
-<a href="https://trendshift.io/repositories/88268?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-88268" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/88268" alt="DuarteSantos8%2FopenGym | Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/88268?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-88268" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/88268/weekly?language=JavaScript" alt="DuarteSantos8%2FopenGym | Trendshift" width="250" height="55"/></a>
-
-[Website](https://opengym.ch) · [Live demo](https://opengym.ch/demo/) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Nutrition & Protein Guide (KR)](docs/NUTRITION_WORKFLOW.md)
-
-<a href="https://buymeacoffee.com/duartesantos"><img src="assets/readme/badge-coffee.svg" alt="Buy me a coffee" height="40"></a>
-<a href="https://ko-fi.com/opengym"><img src="assets/readme/badge-kofi.svg" alt="Support openGym on Ko-fi" height="40"></a>
+[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [🤖 Android APK 다운로드 (Actions)](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml) · [📄 라이선스 (AGPL-3.0)](LICENSE)
 
 </div>
 
-## Why openGym
+---
 
-Most workout apps keep your data on their servers, push you towards a subscription, or vanish
-when the company does. openGym runs on your own box, keeps your data in a folder you control, and
-is yours to fork. It still behaves like a modern app: installable on the home screen, passkey
-sign-in, works offline, syncs between your phone and your laptop.
+## ✨ 이 앱만의 핵심 기능
 
-No account on someone else's server, no subscription, no ads, no telemetry. One
-`docker compose up` and it's running.
+### 1. 🥗 운동과 연동되는 스마트 식단 관리
+* **체중·운동 기반 동적 목표 계산:** 기록한 체중 추이와 신체 정보로 기초대사량(BMR)·활동대사량(TDEE)을 자동 산출하고, **운동한 날에는 실제 수행한 세트·유산소·스포츠 활동량에 맞춰 목표 칼로리를 자동으로 가산**합니다.
+* **한국 식약처(MFDS) + 글로벌 식품 검색 & 바코드 스캔:** 한글 검색 시 **식약처 식품영양성분 DB** 결과를 우선 제공하며, Open Food Facts 검색과 모바일 네이티브 바코드 스캔(ML Kit)을 지원합니다.
+* **빠른 기록 도구:** 최근 먹은 음식 1탭 재기록, 어제 식단 복사, 내 음식 등록, 나만의 레시피 조합, 수분 섭취 기록을 제공합니다.
 
-The [in-browser demo](https://opengym.ch/demo/) is the real app with example data,
-if you want to try it before installing anything.
+### 2. 🥤 스크린샷 한 장으로 끝나는 프로틴 재고 관리
+* **구매내역·영양성분 스크린샷 자동 인식:** 쿠팡·마이프로틴·네이버쇼핑의 구매 화면이나 영양성분표 스크린샷을 올리면 제품명·브랜드·맛·총 중량(멀티팩 `700g × 2개 → 1,400g` 자동 합산)·가격·1스쿱당 단백질/칼로리를 자동으로 추출합니다.
+  * **서버 없이 무료 Gemini API로 단독 동작:** 앱 내 `🔑 Gemini 키`에 [Google AI Studio](https://aistudio.google.com) 무료 키를 1회만 저장하면 별도 서버 없이 모바일 APK 단독으로도 스크린샷 자동 인식이 동작합니다. *(API 키는 기기 보안 저장소에만 보관되며 외부로 동기화되지 않습니다.)*
+  * **텍스트 붙여넣기 폴백:** API 키 없이도 주문/영양 텍스트를 붙여넣어 자동 추출할 수 있습니다.
+* **식단 연계 재고 추정치:** `1스쿱 식단 기록` 버튼이나 식단 추가 시트에서 보유 프로틴을 기록하면 구매일 이후 소비량이 자동 차감되어 **남은 중량(g) · 남은 스쿱 수 · 최근 14일 평균 소비량 기준 예상 소진일**이 실시간 계산됩니다.
+* **재주문 알림 & 잔량 보정:** 잔량 20% 이하 / 5스쿱 이하 / 7일 이내 소진 예상 시 홈 화면과 재고 탭에 **재주문 필요** 알림을 띄워주며, 실제 통에 남은 양과 차이가 나면 `잔량 보정`으로 즉시 맞출 수 있습니다.
 
-## Features
+### 3. 💰 프로틴 단성비(단백질 20g당 가격) 자동 비교
+* 여러 보충제 후보의 가격·영양성분 스크린샷이나 정보를 등록하면 **단백질 20g당 가격(원)**을 자동 계산해 **가장 가성비 좋은 순서대로 랭킹**을 매겨줍니다.
+* **#1 초가성비 배지**, **단백질 함량(%)**, **1스쿱당 가격**, **총 스쿱 수**를 한눈에 비교하고, 구매를 결정한 제품은 **`구매 완료 → 재고 등록`** 버튼 한 번으로 프로틴 재고 탭에 바로 옮길 수 있습니다.
 
-**Planning**
+### 4. 🏋️ 강력한 근력 운동 트래킹 · 통계 · AI 코치
+* **5,600+ 운동 카탈로그 & 점진적 과부하 엔진:** 요일별/로테이션 루틴, 자동 중량 증량(Linear, Double/Triple Progression 등), 추정 1RM, 원판 계산기, 근육별 볼륨/회복 맵을 지원합니다.
+* **30일 체중 × 섭취량 상관 차트 (`Stats → Body`):** 최근 30일 칼로리·단백질 섭취 곡선(목표선 포함)과 단백질 달성률, 동일 기간 체중 변화를 함께 분석합니다.
+* **통합 AI 코치 & MCP 서버:** 최근 14일 식단 요약과 프로틴 재고 추정치를 AI 코치 및 MCP 도구(`get_nutrition_summary`)에 연동해 운동·영양을 종합 코칭받을 수 있습니다.
+* **모듈형 UX & 멀티 디바이스 동기화:** `설정 → 모듈`에서 필요한 기능만 켜고 끌 수 있으며, 셀프호스팅 서버 연결 시 Passkey 로그인 및 필드 단위 충돌 없는 기기 간 동기화를 지원합니다.
 
-- A routine per weekday over a library of **over 5,600 exercises** with animated demos, searchable and
-  browsable by muscle on a body map. Filter by the equipment you own.
-- Four starter plans (Push/Pull/Legs, Upper/Lower, Full Body, 5×5) that load as ordinary,
-  editable routines.
-- Every session on the Plan page and today's on Home carries a tiny body map with the muscles it
-  works lit up, so you know Leg Day is legs before you open it.
-- Move a session to another day without touching the weekly plan. The week starts on Monday or
-  Sunday, your choice.
-- Or skip the weekdays altogether: a **rotation** (A, B, C, A, ...) where the next session is
-  simply the next one you haven't done, however the week went.
-- Supersets, warm-up sets, drop sets and rest-pause, timed exercises (planks, hangs, carries),
-  cardio by time and speed, rest time per exercise, planned deloads.
-- Your own exercises, with your own photo, GIF or short video. Location data is stripped on the
-  device before upload.
+---
 
-**Training**
+## 🗺️ 전체 워크플로우
 
-- Guided sessions: today's workout starts itself, weights are pre-filled from last time, a rest
-  timer runs between sets, PRs are detected as you go. On a rest day it tells you when the next
-  session is.
-- A quiet workout screen: one menu per exercise, the set number as the set's own menu, card or
-  list view. Switches in Settings bring the old button rows back if you liked them.
-- Optional effort column as RIR or RPE, colour-coded, with a plain-language line per level.
-- Plate math for barbell, EZ bar, trap bar and Smith machine, worked out from the plates you own.
-  Train in more than one place? Each gym keeps its own plates, dumbbells, bars and machine stacks,
-  and the phone can switch to the gym you just walked into.
-- Bodyweight exercises know they carry no load: log reps, add a dip belt if you use one.
-- Per-side reps for lunges and single-arm work, the screen stays awake while you train, and a
-  rest-timer alert can flash the screen for loud gyms.
-- Swipe a set left to delete it (with Undo) or right to copy it. Pyramid sets with their own reps
-  and rest per set, and a scroll wheel for any rest time up to 15 minutes, or no timer at all.
-- Machine taken? A planned backup exercise swaps in with one tap and keeps the slot's sets and reps.
-  Machines can carry their real weight stack, odd steps included, and progression sticks to it.
-- The session's volume runs live at the end of the progress bar.
-
-**Progress**
-
-- Progression rules per routine or per exercise: linear, Greyskull LP, double progression through a
-  visible rep range, triple progression (reps, then sets, then load), or adding time. Each target explains why it is that number; missed reps never
-  add load, stalls trigger a deload.
-- Estimated 1RM per exercise with its own curve, Structural Balance ratios (Poliquin, Thibaudeau,
-  ATG), a year-long activity heatmap.
-- A muscle map in three modes: where your volume went, what is still recovering, and what has gone
-  untrained.
-- Body-weight chart against a goal line, with your weekly rate and an optional lose, gain or hold
-  range, and progress photos on a timeline with a before/after slider.
-- Lifts as a percentage of body weight, and a running total of everything you've ever lifted.
-- Edit any saved workout after the fact, log one you did on paper, or move it to the right date.
-  Records are re-read from the corrected history.
-
-**Accounts and data**
-
-- Passkeys (Face ID, Touch ID, fingerprint) with per-profile data synced across devices. Password
-  sign-in can be switched on per instance; new devices pair with a one-time code or QR.
-- Two devices editing at once merge field by field instead of overwriting each other (see
-  [sync](#how-sync-works)).
-- Import from FitNotes, Strong, Hevy (CSV or API key), Anneal and Apple Health weight exports. Export
-  everything as one JSON file, or your workouts and body data as a spreadsheet (CSV).
-- Share a plan as a small file or print it as a PDF.
-- Optional admin dashboard with invite-only signup and an activity log.
-- 27 languages, including right-to-left Arabic, Persian and Hebrew, and Traditional Chinese. Exercise names and
-  instructions are translated for most of them.
-
-**On the phone and the wrist**
-
-- Apps for iPhone, iPad and Android that work on their own (no server, no account) or connected to
-  yours. Rest timer in the notification shade, reminders, and Health Connect or Apple Health in both
-  directions: workouts go out, weigh-ins and heart rate per set come back in.
-- A gym reminder, off by default: walk into one of your gyms and the phone nudges you to hit
-  Start. Once a day at most, never after you trained, and your gyms stay on the phone.
-- An Apple Watch app: tick off sets with the Digital Crown, RPE or RIR right on the wrist, a
-  full-screen rest countdown, heart rate per set, a Lock button against stray crown presses, and
-  complications. No watch? AirPods Pro 3 do the heart rate on iOS 26.
-- Widgets and a Live Activity on the iPhone: log a set, skip the rest or jump to the next exercise
-  from the Lock Screen without opening the app.
-
-**Only what you use**
-
-- [Modules](docs/MODULES.md): switch whole parts of the app on and off in Settings → Modules, from
-  "Just training" to "Everything". Body, Health, Motivation, the Coach, seasonal themes and more
-  each disappear completely while they're off, and nothing is deleted.
-
-**Optional extras, off by default**
-
-- An [AI coach](docs/AI_COACH.md) that drafts a week of routines and later suggests changes based on
-  what you logged, and answers questions about your training. You approve every change. It runs
-  on your server, or on the phone alone, with your own provider key (Anthropic, OpenAI, Gemini or
-  any OpenAI-compatible endpoint, Ollama included).
-- An [MCP server](mcp/README.md) so an assistant like Claude Desktop can answer questions about your
-  training history, and log a workout you describe to it. Local; not part of the Docker build.
-- [Integrations](docs/INTEGRATIONS.md) in one place: Apple Health, Health Connect (Garmin, Fitbit,
-  Withings and friends come in through them), imports, and signed webhooks to Home Assistant, n8n or
-  ntfy when you finish a workout, set a record or weigh in.
-
-The full list of what changed release by release is in the [changelog](CHANGELOG.md).
-
-## Quick start
-
-You need [Docker](https://docs.docker.com/get-docker/) with Compose.
-
-```bash
-git clone https://github.com/DuarteSantos8/openGym
-cd openGym
-cp .env.example .env
-docker compose pull      # prebuilt images, amd64 + arm64 (skip this to build from source)
-docker compose up -d
+```mermaid
+flowchart LR
+    A["홈 화면 (식단 요약 카드)"] --> B["/nutrition 통합 화면"]
+    B --> C["식단 탭 (식약처/바코드/레시피)"]
+    B --> D["프로틴 재고 탭 (식단 연계 잔량 추정)"]
+    B --> E["단성비 비교 탭 (단백질 20g당 가격 랭킹)"]
+    C --> F["통계 (30일 체중 × 칼로리·단백질 차트)"]
+    C --> G["AI 코치 & MCP 서버"]
+    D -->|"1스쿱 식단 기록"| C
+    E -->|"구매 완료 → 재고 등록"| D
 ```
 
-Open <http://localhost:8080>, tap **Create profile**, and you're in. The exercise animations are
-part of the image, so there's nothing else to download.
+---
 
-To reach it from your phone with passkeys you need HTTPS on a domain; that's a two-line change in
-`.env`. The [self-hosting guide](docs/SELF_HOSTING.md) walks through Cloudflare Tunnel, Caddy,
-Traefik and nginx, and there are separate guides for
-[HTTPS on a LAN](docs/SELF_HOSTING_HTTPS.md), [a Mac with Tailscale](docs/SELF_HOSTING_MAC.md) and [Kubernetes](docs/SELF_HOSTING_KUBERNETES.md).
+## 📱 Android 앱(`.apk`) 다운로드 및 설치
 
-> [!NOTE]
-> Images are published from the same tag to `ghcr.io/duartesantos8/opengym-{api,web}`
-> (what `docker-compose.yml` pulls) and `registry.gitlab.com/duartesantos8/opengym/{api,web}`. Swap
-> the `image:` lines if you prefer GitLab's registry, or run `docker compose up -d --build` to build
-> locally. Either way you don't need Node on the host.
+PC에 별도 개발 도구를 설치하지 않아도 GitHub Actions에서 최신 Android APK를 바로 내려받을 수 있습니다.
 
-<details>
-<summary><b>Configuration reference</b> (all through <code>.env</code>)</summary>
+1. 상단 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 로 이동합니다.
+2. 가장 최근 성공(✅) 실행 항목을 클릭한 뒤, 페이지 하단 **Artifacts**에서 **`openGym-android-debug-apk`**를 다운로드합니다.
+3. 압축을 풀고 `.apk` 파일을 Android 휴대폰에 설치합니다. *(서버 없이 단독 오프라인 모드로 바로 사용 가능)*
 
-| Variable | What it does | Default |
-|---|---|---|
-| `RP_ID` | Hostname passkeys are bound to | `localhost` |
-| `ORIGIN` | Full URL the app is served from | `http://localhost:8080` |
-| `WEB_PORT` | Host port for the web UI | `8080` |
-| `NGINX_PORT` | Port the web container listens on inside the container | `80` |
-| `BACKEND` | Name of the API service that `/api` is proxied to | `api` |
-| `PORT` | Port the API listens on; the web container proxies to the same value | `3000` |
-| `RP_NAME` | Name shown in the passkey prompt | `openGym` |
-| `SESSION_DAYS` | How long a sign-in lasts, in days | `90` |
-| `ADMIN_UIDS` | User ids that get the admin dashboard, comma-separated | *(none)* |
-| `FIRST_USER_ADMIN` | `1`: the first profile created on an empty instance becomes its admin | *(off)* |
-| `INVITE_ONLY` | Require an invite code to create a profile | *(off)* |
-| `ALLOW_GUEST` | Offer "Continue without account"; `0` requires a profile | *(on)* |
-| `PASSWORD_LOGIN` | Offer name-and-password sign-in next to passkeys | *(off)* |
-| `TRUST_PROXY` | Let the sign-in throttle read the client address from proxy headers | `1` in `docker-compose.yml` |
-| `AUDIT_LOG` | Record sign-ins and admin actions; `0` records nothing | *(on)* |
-| `AUDIT_MAX` | Events kept in the activity log; `0` for no limit | `5000` |
-| `AUDIT_DAYS` | Days kept in the activity log; `0` keeps until `AUDIT_MAX` | `90` |
-| `AUDIT_IP` | Record the caller's address: `off`, `net` (network only) or `full` | `off` |
-| `ALLOWED_PRIVATE_IPS` | Private addresses push endpoints may resolve to (FakeDNS, split-horizon DNS): comma-separated IPs, `a-b` ranges or CIDR blocks | *(none)* |
-| `INTEGRATIONS` | Server integrations to offer, comma-separated: `webhook` ([integrations](docs/INTEGRATIONS.md)) | *(none)* |
-| `INTEGRATIONS_ALLOW_LAN` | `1`: webhooks may reach your home network (Home Assistant), http included; never loopback | *(off)* |
-| `VAPID_SUBJECT` | Contact URL sent with push notifications | your `ORIGIN` |
-| `API_TARGET` | API image to build: `default`, or `coach` with the Claude Agent SDK and Codex CLI | `default` |
-| `COACH_DISABLED` | `1` forces the AI coach off instance-wide | *(unset)* |
-| `COACH_EFFORT` | Effort level for the Claude (Anthropic) Coach provider: `low`, `medium`, `high`, `xhigh` or `max` | the model's default |
+---
 
-Push-notification keys are generated on first run into `./data/vapid.json`. `DATA_DIR` is pinned to
-`/data` inside the container and mapped to `./data` on the host; change the volume, not the
-variable. The [self-hosting guide](docs/SELF_HOSTING.md) covers every option in detail.
+## 💻 로컬 실행 및 셀프호스팅
 
-</details>
+### Docker Compose로 셀프호스팅 실행
+```bash
+git clone https://github.com/eeengng/botsboong.git
+cd botsboong
+cp .env.example .env
+docker compose up -d --build
+```
+브라우저에서 `http://localhost:8080` 접속
 
-## Phone app
+### 선택 환경 변수 (`.env`)
+```env
+# 한국 식약처 식품영양성분 DB 검색용 (공공데이터포털 FoodNtrCpntDbInfo02 발급 키)
+MFDS_API_KEY=
 
-The same codebase builds the phone apps with Capacitor. Use them on their own (everything stays on
-the phone, no account) or connect them to your server and sync.
+# 서버 공용 스크린샷 자동 인식용 (선택 — 앱 내 개별 무료 Gemini 키 입력 시 불필요)
+NUTRITION_VISION_API_KEY=
+```
 
-| | Get it |
-|---|---|
-| **iPhone and iPad**, with the **Apple Watch** app | The [App Store](https://apps.apple.com/app/id6822275400), in every App Store country |
-| **Android** | The signed APK from the [latest release](https://github.com/DuarteSantos8/openGym/releases/latest) or [opengym.ch](https://opengym.ch), in three sizes: **Standard** (`openGym-X.Y.Z.apk`, animations at 180 px, about 315 MB), **Plus** (`openGym-Plus-X.Y.Z.apk`, 240 px, about 424 MB) and **HD** (`openGym-HD-X.Y.Z.apk`, 360 px, about 760 MB). It updates itself and stays the kind you picked |
-| **Google Play** | In closed testing: Google wants 12 testers for 14 days before it lets everyone in. Join the [tester group](https://groups.google.com/g/opengym-testers/about), then [opt in](https://play.google.com/apps/testing/ch.duartesantos.opengym). It installs right over the APK and keeps your data |
-| **Wear OS watch** (beta) | Rides along with the Google Play test: once Google's watch review is done, "openGym Beta" shows up in the Play Store on your Galaxy Watch, Pixel Watch and friends. Details: [docs/WEAR_OS.md](docs/WEAR_OS.md) |
+### 개발 서버 실행 (프론트엔드 / 백엔드)
+```bash
+# 프론트엔드 (Vite)
+cd frontend && npm ci && npm run dev
 
-Every APK sits next to its `.sha256`. The APK and the Play app share one signing key, so you can
-switch between them (or between Standard, Plus and HD) without losing data. Details, building it
-yourself and connecting to your server: [docs/MOBILE.md](docs/MOBILE.md).
+# 백엔드 (Node.js)
+cd api && npm ci && npm start
+```
 
-## How it works
+더 자세한 기능 설명과 아키텍처는 **[통합 워크플로우 가이드 (docs/NUTRITION_WORKFLOW.md)](docs/NUTRITION_WORKFLOW.md)**를 참고해 주세요.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.png">
-  <img src="docs/diagrams/architecture.png" alt="Architecture: the phone talks HTTPS to nginx (web), which serves the app and proxies /api to the Node api; the api stores JSON in ./data. The exercise media ship inside the web image; the AI coach and MCP server are optional." width="520">
-</picture>
-</p>
+---
 
-- **`frontend/`** is React 19 and Vite (React Router, Zustand), built to static files inside Docker.
-- **`api/`** is plain `node:http` with three dependencies: `@simplewebauthn/server` for passkeys,
-  `web-push` for notifications and `undici` for the AI coach's provider calls. Everything is
-  stored as JSON under `./data`.
-- **`web/`** builds the frontend and serves it with nginx, proxying `/api` so the whole app sits on
-  one origin, which passkeys require.
+## ⚖️ 라이선스 및 오픈소스 출처 (Acknowledgements)
 
-The [architecture overview](docs/ARCHITECTURE.md) has the longer version, with diagrams of the
-frontend, sync, the exercise media and the watch.
-
-The training logic (progression rules, 1RM, how a logged session is read back) lives in pure
-functions under `frontend/src/lib/` with tests beside them. The HTTP API is documented as an
-OpenAPI spec in [`api/openapi.yaml`](api/openapi.yaml), browsable at
-[opengym.ch/api.html](https://opengym.ch/api.html).
-
-### How sync works
-
-Each profile's data is one document with a server revision. A device sends the revision it last
-saw along with its changes; if another device wrote in between, the server refuses and returns the
-current document so the device can merge and retry. Every change carries its own stamp, down to a
-single setting or routine field, so the merge keeps the newest edit of each one and a deletion stays
-deleted.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/sync-dark.png">
-  <img src="docs/diagrams/sync.png" alt="Sync: a device saves with the revision it last saw; if another device wrote in between, the server answers 409 with the current document, the device merges and saves again." width="560">
-</picture>
-</p>
-
-Nothing that hasn't reached the server is discarded on disconnect or sign-out, and the app shows a
-banner whenever it's working offline.
-
-### Your data
-
-Everything lives in `./data` on your host:
-
-| File | Contents |
-|---|---|
-| `db.json` | Profiles and public passkey data |
-| `db.json.bak` | A copy of the last good `db.json`, used if the main file can't be read |
-| `state-<user>.json` | Each user's plan, workouts, body weight and settings |
-| `audit.log` | Admin activity log (no IP addresses unless you turn that on) |
-| `secret` | Session-cookie signing key |
-
-Back up `./data` and you've backed up everything. Passkey private keys never reach the server; they
-stay in your phone's secure hardware or your password manager.
-
-## Documentation
-
-The [documentation index](docs/README.md) sorts every guide by who it's for. The most used ones:
-
-| I want to | Read |
-|---|---|
-| Get a quick answer | [FAQ](docs/FAQ.md) |
-| Set up my own instance | [Self-hosting](docs/SELF_HOSTING.md) |
-| Use the Android or iPhone app | [Phone app](docs/MOBILE.md) |
-| Bring my history from another app | [Importing data](docs/DATA_IMPORTS.md) |
-| Turn on the AI coach | [AI coach](docs/AI_COACH.md) |
-| Contribute code | [Contributing](CONTRIBUTING.md) |
-| Report a security problem | [Security](SECURITY.md) |
-
-## Roadmap
-
-A release roughly every one to two weeks, each one whatever has passed testing by then. The full
-plan is in [ROADMAP.md](ROADMAP.md), and the issues sit in the
-[GitHub milestones](https://github.com/DuarteSantos8/openGym/milestones).
-
-| Release | When | Theme |
-|---|---|---|
-| v1.4.0 | released Oct 2026 | A new exercise database with 5,632 exercises, plus two rounds of community work |
-| v1.4.1 | released Oct 2026 | Bug fixes for v1.4.0 |
-| v1.4.2 | released Oct 2026 | The App Store, the Apple Watch, widgets, three APK sizes |
-| v1.4.3 | released Oct 2026 | The Halloween and community release: gym reminder, health data read back, watch upgrades, CSV export |
-| v1.4.4 | released Nov 2026 | Programmes, a fresh look, Modules, a tour with tutorials, AirPods heart rate, kg or lb per exercise, the Google Play closed test and a Wear OS beta |
-| v1.4.5 | released Nov 2026 | The watch redesign on all three watches with one shared rest timer, Garmin in its store, circuits, a live widget, a Coach that acts, trainers and gyms, OIDC, a community library |
-| v1.4.6 | Dec 2026 | Google Play for everyone, F-Droid, Wear OS out of beta, set marks and calories from the watch, routine folders, the fixes waiting in review |
-| later | dates are guesses | The rest of the progression engine, accounts, skins, more integrations, database storage |
-
-## Community
-
-- **[Discord](https://discord.gg/e62jY6fwVb)** for release announcements, self-hosting help and
-  quick back-and-forth. Usually the fastest way to get an answer.
-- **[Discussions](https://github.com/DuarteSantos8/openGym/discussions)** for questions and ideas
-  you want the next person to find by searching.
-- **[Issues](https://github.com/DuarteSantos8/openGym/issues)** for reproducible bugs and agreed-on
-  work. Login trouble is almost always an `RP_ID`/`ORIGIN` mismatch; the
-  [self-hosting guide](docs/SELF_HOSTING.md) covers it.
-- **[Pull requests](https://github.com/DuarteSantos8/openGym/pulls)** are welcome; start with
-  [CONTRIBUTING.md](CONTRIBUTING.md).
-
-<a href="https://github.com/DuarteSantos8/openGym/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=DuarteSantos8/openGym&max=60" alt="Contributors">
-</a>
-
-### Where the code lives
-
-GitHub is the home of the project. [gitlab.com/DuarteSantos8/opengym](https://gitlab.com/DuarteSantos8/opengym)
-is a mirror, updated by a GitHub Actions workflow on every push to `main` and every release tag. It
-exists because its CI builds the multi-arch images and the SBOMs for its registry (the APKs are
-built and signed on the release machine and attached to the GitHub release). Nothing is merged there by hand. In the changelog, `!NN` refers to a GitLab merge request
-from the weeks in August and September 2026 when the project lived there.
-
-## How openGym is built
-
-People have asked about this, so plainly: **openGym is developed with
-[Claude Code](https://claude.com/claude-code)**, Anthropic's coding agent. A large share of the
-code, tests and documentation is drafted in Claude Code sessions, and the repository carries a
-[`CLAUDE.md`](CLAUDE.md) with the project context those sessions start from.
-
-What that does and doesn't mean:
-
-- **A person decides and ships.** What goes in, what gets reviewed and merged, and every release
-  are the maintainer's call. Changes are tested on a staging instance and on real phones before
-  they are tagged.
-- **Tests hold the logic in place.** The training logic is covered by unit tests, and pull requests
-  run the frontend, API and MCP suites in CI. That is the guard against plausible-looking code
-  that is wrong, whoever or whatever wrote it.
-- **The app itself doesn't need an LLM.** Nothing in a default install calls an AI service. The AI
-  coach and the MCP server are opt-in, and the coach only talks to the provider you configure, with
-  your own key.
-
-Community pull requests are written by their authors, with whatever tools they like, and reviewed
-the same way.
-
-## Sponsors
-
-**[ElfHosted](https://store.elfhosted.com/product/opengym/?utm_source=opengym&utm_medium=github&utm_campaign=opengym-sponsor)** sponsors openGym. If you'd rather not run a server, ElfHosted
-runs your own private openGym for you, and your data stays yours. There's no Docker or HTTPS to set up, the AI coach is included with no API key needed, and updates and daily backups are handled for you. Try it with a $1, 7-day trial.
-
-Sponsoring keeps the lights on. It buys no say in what openGym does: nothing is held back for
-sponsors, and nothing ever will be.
-
-## Support
-
-openGym is free and stays free: AGPL, no paid tier, nothing held back for sponsors. If it replaced a
-paid tracker for you and you'd like to chip in, there's Buy Me a Coffee, Ko-fi and GitHub Sponsors
-(the app has the same three under Settings → About & updates, and on the iPhone a shortcut to
-leaving an App Store review). A star, a bug report or a pull request helps just as much.
-
-<a href="https://buymeacoffee.com/duartesantos" target="_blank">
-  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217">
-</a>
-<a href="https://ko-fi.com/opengym" target="_blank"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support openGym on Ko-fi" height="60"></a>
-
-[GitHub Sponsors](https://github.com/sponsors/DuarteSantos8)
-
-[![Star History Chart](https://api.star-history.com/svg?repos=duartesantos8/opengym&type=Date)](https://star-history.com/#DuarteSantos8/openGym&Date)
-
-## License
-
-**openGym's own code** is licensed under the [GNU AGPL v3.0](LICENSE). You can self-host, use,
-modify and share it; if you run a modified version as a network service, you have to offer that
-version's source under the same license.
-
-> [!IMPORTANT]
-> **The exercise media is not covered by that license.** The stills and animations are
-> © Aliaksandr Makatserchyk, [Gym visual](https://gymvisual.com/), licensed for use in openGym only:
-> 180 px in this repository and on self-hosted servers, larger only inside the app packages. A
-> non-commercial fork may keep them unmodified with the notice; anything else needs your own licence
-> from gymvisual.com. The exercise text in `catalogue/` is openGym's and open to contributions.
-
-**Contributing:** pull requests are signed off once with the [Contributor License Agreement](CLA.md):
-you keep the copyright in your work, openGym may use and relicense it (so the app can stay in the
-App Store and Google Play long term), and every version released under the AGPL stays AGPL.
-
-Full third-party notices, including the body-diagram geometry, are in [NOTICE.md](NOTICE.md).
+* 이 프로젝트는 **[GNU Affero General Public License v3.0 (AGPL-3.0-or-later)](LICENSE)** 라이선스를 따릅니다.
+* **[openGym](https://github.com/DuarteSantos8/openGym)** (AGPL-3.0-or-later)을 기반으로 확장 개발되었습니다.
+* 식단 관리 및 BMR/TDEE/영양소 추적 설계는 **[OpenNutriTracker](https://github.com/simonoppowa/OpenNutriTracker)** (GPL-3.0)에서 영감을 받아 통합했습니다.
+* 운동 동작 이미지 및 애니메이션(`catalogue/media/`)은 AGPL이 아닌 별도 라이선스(Gym Visual)가 적용됩니다. 재배포 시 **[NOTICE.md](NOTICE.md)**의 조건을 반드시 확인해 주세요.
