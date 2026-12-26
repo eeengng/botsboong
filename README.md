@@ -46,7 +46,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.3.1](https://github.com/eeengng/botsboong/releases/tag/v1.3.1)** *(최신)* | **한국어 Hevy CSV 날짜(`26 12월 2026, 19:59` 등) 파싱 수정** · **긴 한글 UI 키·버튼 라벨 간결화 & 모바일 컴팩트·미니멀 정렬 개선** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.1) |
+| **[v1.3.2](https://github.com/eeengng/botsboong/releases/tag/v1.3.2)** *(최신)* | **한글 운동명 ID 충돌 수정 (`랫 풀다운` 덮어쓰기 해결)** · **한국어 Hevy·기본 운동 88종 1:1 카탈로그 자동 매칭 & 부위 인식** · **유산소/시간 루틴 `undefined` 표시 수정** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.2) |
+| **[v1.3.1](https://github.com/eeengng/botsboong/releases/tag/v1.3.1)** | **한국어 Hevy CSV 날짜(`26 12월 2026, 19:59` 등) 파싱 수정** · **긴 한글 UI 키·버튼 라벨 간결화 & 모바일 컴팩트·미니멀 정렬 개선** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.1) |
 | **[v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0)** | **GitHub Release별 `.apk` 자동 첨부** · **프로틴 다중 스크린샷(2장 이상) 동시 업로드/인식** · **1통 단위 개별 소모량 추적 (`현재 통 잔량 + 미개봉 N통`)** · **동일 제품 재구매 시 기존 재고 자동 합산** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) |
 | **[v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** | **`Botsboong Helper` 리브랜딩** · **체성분 추적 대시보드** (감량 퀄리티 리포트·샤오미/인바디 Gemini 사진 자동 추출·5대 KPI·주차별 궤적·CSV) · **타 앱 운동기록 임포트 시 최근 주차 루틴 자동 추가** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
 | **[v1.1.0](https://github.com/eeengng/botsboong/releases/tag/v1.1.0)** | GitHub Actions CI 안정화 (`gradlew` 실행 권한·`paths-filter` 수정) · 한국어 중심 `README.md` 개편 | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.1.0) |
@@ -74,8 +75,8 @@ flowchart LR
 
 PC에 별도 개발 도구를 설치하지 않아도 **GitHub Releases**에서 버전별 Android APK를 바로 내려받을 수 있습니다.
 
-1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.3.1`)을 선택합니다.
-2. 하단 **Assets**에서 **`BotsboongHelper-v1.3.1-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
+1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.3.2`)을 선택합니다.
+2. 하단 **Assets**에서 **`BotsboongHelper-v1.3.2-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
 3. 개발 중인 최신 `main` 브랜치 빌드가 필요하다면 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 의 Artifacts에서도 받을 수 있습니다.
 
 ---

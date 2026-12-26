@@ -388,14 +388,17 @@ describe('Korean / CJK localized dates and Hevy CSV export', () => {
     expect(parseWhen('2026. 12. 26. 19:59')).toEqual({ d: '2026-12-26', t: 19 * 3600000 + 59 * 60000 })
   })
 
-  it('imports Korean Hevy CSV workouts with warmups, supersets, notes, and cardio', () => {
+  it('imports Korean Hevy CSV workouts with exact catalogue matching and safe custom fallbacks', () => {
     const csv = [
       HEVY_HEAD,
       '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","랫 풀다운 (머신)",,"",0,"normal",30,15,,,',
       '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","루마니안 데드리프트 (바벨)",,"",0,"warmup",60,5,,,',
       '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","루마니안 데드리프트 (바벨)",,"",1,"normal",90,10,,,',
       '"🤬 DAY 1•4 23세트","25 12월 2026, 19:24","25 12월 2026, 20:34","","벤치 프레스 (덤벨)",,"",0,"normal",24,10,,,',
+      '"🤬 DAY 1•4 23세트","25 12월 2026, 19:24","25 12월 2026, 20:34","","불가리안 스플릿 스쿼트 (덤벨)",,"",0,"normal",12,10,,,',
       '"☠️ DAY 2•5 21세트","23 12월 2026, 21:43","23 12월 2026, 23:23","","트레드밀 (러닝머신)",,"",0,"normal",,,2.35,1706,',
+      '"☠️ DAY 2•5 21세트","23 12월 2026, 21:43","23 12월 2026, 23:23","","나만의 스페셜 로우",,"",0,"normal",40,12,,,',
+      '"☠️ DAY 2•5 21세트","23 12월 2026, 21:43","23 12월 2026, 23:23","","헬스장 커스텀 가슴 머신",,"",0,"normal",50,10,,,',
     ].join('\n')
     const parsed = parseWorkoutCSV(csv, { unit: 'kg' })
     expect(parsed.error).toBeUndefined()
@@ -404,6 +407,15 @@ describe('Korean / CJK localized dates and Hevy CSV export', () => {
     expect(parsed.workouts).toHaveLength(3)
     expect(parsed.workouts.map(w => w.d)).toEqual(['2026-12-23', '2026-12-25', '2026-12-26'])
     expect(parsed.warmups).toBe(1)
-    expect(parsed.sets).toBe(5)
+    expect(parsed.sets).toBe(8)
+    // Verified Korean Hevy exercises link directly to official catalogue IDs for continuity
+    const allIds = parsed.workouts.flatMap(w => w.entries.map(e => e.id))
+    expect(allIds).toEqual(expect.arrayContaining(['0579', '0085', '0289', '2290', '3666']))
+    // Unrecognized custom Korean exercises stay distinct custom exercises (no empty-key collision, no false guess)
+    expect(parsed.customEx).toHaveLength(2)
+    expect(new Set(parsed.customEx.map(c => c.id)).size).toBe(2)
+    const bpByName = Object.fromEntries(parsed.customEx.map(c => [c.n, c.bp]))
+    expect(bpByName['나만의 스페셜 로우']).toBe('back')
+    expect(bpByName['헬스장 커스텀 가슴 머신']).toBe('chest')
   })
 })

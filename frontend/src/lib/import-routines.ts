@@ -40,12 +40,20 @@ function entryToSlot(entry: Workout['entries'][number]): RoutineSlot | null {
   const repsList = use.map(s => Number(s?.r)).filter(n => Number.isFinite(n) && n > 0)
   const secList = use.map(s => Number(s?.sec)).filter(n => Number.isFinite(n) && n > 0)
   const minList = use.map(s => Number(s?.min)).filter(n => Number.isFinite(n) && n > 0)
+  const speedList = use.map(s => Number(s?.speed)).filter(n => Number.isFinite(n) && n > 0)
 
   const slot: RoutineSlot = { id: entry.id, sets: count }
-  if (repsList.length) slot.reps = Math.round(median(repsList))
-  else if (secList.length) slot.sec = Math.round(median(secList))
-  else if (minList.length) slot.sec = Math.round(median(minList) * 60)
-  else slot.reps = 10
+  if (repsList.length) {
+    slot.reps = Math.round(median(repsList))
+  } else if (minList.length) {
+    slot.min = Math.max(1, Math.round(median(minList)))
+    if (speedList.length) slot.speed = Math.round(median(speedList) * 10) / 10
+  } else if (secList.length) {
+    slot.mode = 'time'
+    slot.sec = Math.round(median(secList))
+  } else {
+    slot.reps = 10
+  }
   return slot
 }
 

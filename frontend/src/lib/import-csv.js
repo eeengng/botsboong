@@ -198,14 +198,16 @@ const FILLER = new Set(['the', 'a', 'with', 'and', 'v', 'variation', 'version', 
 function wordsOf(name) {
   // Parentheses are unwrapped rather than dropped: "Bench Press (Barbell)" carries its
   // equipment in there, and the dataset writes that as "barbell bench press".
+  // Use Unicode letters/numbers (\p{L}\p{N}) so Korean/CJK/Cyrillic exercise names keep
+  // distinct keys instead of all collapsing to ""!
   let k = String(name || '').toLowerCase()
     .replace(/[()[\]]/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
   SYN.forEach(([re, to]) => { k = k.replace(re, to) })
   return k.split(' ').filter(w => w && !FILLER.has(w))
 }
-const keyOf = name => wordsOf(name).sort().join(' ')
+const keyOf = name => wordsOf(name).sort().join(' ') || nameKey(name)
 
 let INDEX = null
 function buildIndex() {
@@ -336,6 +338,39 @@ const ALIAS_EX = {
   'machine tricep extension': '0607', 'reverse grip lat pull down': '0673', 'weighted crunches': '0832',
   'cable standing curl': '0868', 'cable straight arm push down': '0238', 'leverage chest press': '0577',
   'machine deltoid raise': '0584', 'machine lat pull down': '0579',
+  // Verified 1:1 Korean Hevy / Strong / common gym exercise names -> exact openGym catalogue IDs.
+  // Word-bag indexing means both "벤치 프레스 (덤벨)" and "덤벨 벤치 프레스" resolve without fuzzy guessing.
+  '랫 풀다운 (머신)': '0579', '랫 풀다운 (케이블)': '0150', '시티드 로우 (머신)': '2265',
+  '시티드 케이블 로우 - V 그립 (케이블)': '2661', '체스트 서포티드 T 바 로우': '0606',
+  '체스트 서포티드 인클라인 로우 (덤벨)': '0327', '루마니안 데드리프트 (바벨)': '0085',
+  '벤치 프레스 (덤벨)': '0289', '벤치 프레스 (바벨)': '0025', '벤치 프레스 (스미스 머신)': '0748',
+  '인클라인 벤치 프레스 (바벨)': '0047', '인클라인 벤치 프레스 (덤벨)': '0314', '인클라인 벤치 프레스 (스미스 머신)': '0757',
+  '스컬 크러셔 (바벨)': '0060', '스컬 크러셔 (덤벨)': '0351', '핵 스쿼트 (머신)': '0743',
+  '불가리안 스플릿 스쿼트 (덤벨)': '2290', '레터럴 레이즈 (덤벨)': '0334', '싱글 암 레터럴 레이즈 (케이블)': '0192',
+  '레그 익스텐션 (머신)': '0585', '체스트 플라이 (머신)': '0596', '리버스 펙덱 플라이 (머신)': '0602',
+  '숄더 프레스 (플레이트 머신)': '1454', '숄더 프레스 (머신)': '1454', '숄더 프레스 (덤벨)': '0405',
+  '오버헤드 프레스 (바벨)': '1165', '오버헤드 프레스 (스미스 머신)': '0766',
+  '바이셉스 컬 (케이블)': '0868', '바이셉스 컬 (덤벨)': '0294', '바이셉스 컬 (바벨)': '0031',
+  '로프 푸쉬 다운': '0200', '트라이셉스 푸쉬 다운': '0201', '오버헤드 트라이셉스 익스텐션 (케이블)': '0194',
+  '페이스 풀': '7744', '트레드밀 (러닝머신)': '3666', '스피닝 (실내 자전거)': '2279',
+  '카프 프레스 (머신)': '0738', '스탠딩 카프 레이즈 (바벨)': '0108', '스탠딩 카프 레이즈 (스미스 머신)': '1164',
+  '시티드 카프 레이즈': '0594', '라잉 레그 컬 (머신)': '0586', '시티드 레그 컬 (머신)': '0599',
+  '시티드 인클라인 컬 (덤벨)': '0318', '해머 컬 (케이블)': '0165', '해머 컬 (덤벨)': '0312',
+  '힙 어브덕션 (머신)': '0597', '힙 어덕션 (머신)': '0598', '힙 쓰러스트 (바벨)': '1060', '힙 쓰러스트 (머신)': '2146',
+  '인클라인 푸쉬 업': '3785', '푸쉬 업': '0662', '스쿼트 (바벨)': '0043', '프론트 스쿼트 (바벨)': '0042',
+  '고블릿 스쿼트': '1760', '레그 프레스 (머신)': '0739', '크런치': '0274', '케이블 크런치': '0175',
+  '데드리프트 (바벨)': '0032', '스모 데드리프트 (바벨)': '0117',
+  '런지 (덤벨)': '0336', '런지 (바벨)': '0054', '워킹 런지 (덤벨)': '1557',
+  '풀 업': '0652', '친 업': '1326', '어시스트 풀 업': '0017',
+  '벤트 오버 로우 (바벨)': '0027', '원 암 덤벨 로우': '0292', '덤벨 로우': '0292',
+  '슈러그 (바벨)': '0095', '슈러그 (덤벨)': '0406', '딥스': '0251',
+  '체스트 프레스 (머신)': '0577', '인클라인 체스트 프레스 (머신)': '1479',
+  '체스트 플라이 (덤벨)': '0308', '케이블 크로스오버': '1269',
+  '아놀드 프레스 (덤벨)': '0287', '프론트 레이즈 (덤벨)': '0310',
+  '리버스 플라이 (덤벨)': '0380', '리버스 플라이 (케이블)': '0225',
+  '프리처 컬 (바벨)': '0070', '프리처 컬 (머신)': '0592', '컨센트레이션 컬': '0297',
+  '트라이셉스 익스텐션 (덤벨)': '0430', '트라이셉스 킥백 (덤벨)': '0333',
+  '플랭크': '0463', '행잉 레그 레이즈': '0472', '러시안 트위스트': '0687', '백 익스텐션': '1860',
 }
 
 // Names that must stay the user's own exercise: the word-bag finds a neighbour for them (a wide
@@ -467,6 +502,17 @@ const NAME_BP = [
   [/\b(run|running|jog|bike|cycling|rope|ropes|jump|jacks|burpee|sprint|treadmill|stair)\b/, 'cardio'],
   [/\bneck\b/, 'neck'],
   [/\bgrip\b/, 'lower arms'],
+  // Korean exercise name body-part detection (for localized Hevy / Strong / FitNotes CSVs)
+  [/(손목|전완|리버스\s*컬)/, 'lower arms'],
+  [/(레그\s*컬|햄스트링|루마니안\s*데드|스티프\s*레그)/, 'upper legs'],
+  [/(이두|삼두|바이셉|트라이셉|스컬\s*크러셔|푸쉬\s*다운|푸시\s*다운|해머\s*컬|인클라인\s*컬|프리처\s*컬|컬)/, 'upper arms'],
+  [/(체스트\s*서포티드|랫\s*풀다운|풀다운|풀업|친업|로우|데드리프트|슈러그|등)/, 'back'],
+  [/(벤치\s*프레스|체스트\s*플라이|펙덱|푸쉬\s*업|푸시\s*업|딥스|가슴)/, 'chest'],
+  [/(숄더\s*프레스|오버헤드\s*프레스|레터럴\s*레이즈|프론트\s*레이즈|페이스\s*풀|리버스\s*펙덱|어깨)/, 'shoulders'],
+  [/(카프|종아리)/, 'lower legs'],
+  [/(스쿼트|런지|레그\s*익스텐션|레그\s*프레스|힙\s*어브덕션|힙\s*어덕션|힙\s*쓰러스트|하체)/, 'upper legs'],
+  [/(크런치|플랭크|복근|레그\s*레이즈|윗몸)/, 'waist'],
+  [/(트레드밀|러닝머신|스피닝|자전거|사이클|천국의\s*계단|스텝밀|달리기|조깅|유산소)/, 'cardio'],
 ]
 // Hyphens, underscores and slashes read as spaces first: "Stiff-Legged Deadlift" and
 // "Chest-Supported Row" are the same names the rules above spell with a space, and the
