@@ -222,5 +222,21 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
     const res = await searchFoods('닭가슴살', { fetchFn: fetchSearch })
     expect(res.items).toHaveLength(1)
     expect(res.sources.kr).toBe('ok')
+
+    // Standalone device-local MFDS key (no backend server required)
+    const directMfdsFetch = vi.fn(async (url: string | URL | Request) => {
+      const s = String(url)
+      if (s.includes('/api/nutrition/search')) throw new Error('offline')
+      if (s.includes('apis.data.go.kr')) {
+        return new Response(JSON.stringify({
+          body: { items: [{ FOOD_CD: 'K1', FOOD_NM_KR: '훈제 닭가슴살', SERVING_SIZE: '100g', AMT_NUM1: '120', AMT_NUM3: '25', AMT_NUM4: '1.5', AMT_NUM7: '1' }] },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ products: [] }), { status: 200 })
+    }) as unknown as typeof fetch
+    const direct = await searchFoods('닭가슴살', { source: 'kr', mfdsApiKey: 'test-key-123', fetchFn: directMfdsFetch })
+    expect(direct.sources.kr).toBe('ok')
+    expect(direct.items[0]?.name).toBe('훈제 닭가슴살')
+    expect(direct.items[0]?.per100g?.protein).toBe(25)
   })
 })

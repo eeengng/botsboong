@@ -6371,5 +6371,13 @@ export default {
   "Protein type": "단백질 종류",
   "Soy protein": "대두단백",
   "Total stock weight": "보유 총 중량",
-  "Whey protein": "유청단백"
+  "Whey protein": "유청단백",
+  "Add your free MFDS API key to enable Korean food DB search.": "무료 식약처 API 키를 등록하면 국내 식품 DB를 바로 검색할 수 있어요.",
+  "Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.": "공공데이터포털(data.go.kr) 식품영양성분DB 무료 키를 입력하면 서버 없이 바로 검색돼요.",
+  "Korean MFDS API key (on this device only)": "식약처 API 키 (이 기기에만 저장)",
+  "MFDS API key removed": "식약처 API 키를 삭제했어요",
+  "MFDS API key saved on this device": "식약처 API 키를 저장했어요",
+  "MFDS OK": "식약처 OK",
+  "MFDS key": "식약처 키",
+  "Paste data.go.kr service key": "data.go.kr 인증키 붙여넣기"
 }

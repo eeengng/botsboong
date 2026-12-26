@@ -1,11 +1,12 @@
 // Nutrition goals & TDEE settings sheet (opened from views/Nutrition.jsx).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import { computeNutritionTarget } from '../lib/nutrition/tdee.ts'
-import { Button, NumberField, Segmented, Switch } from './ui.jsx'
+import { getMfdsApiKey, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
+import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
 export function NutritionSettingsSheet({ close }) {
   const S = useStore(st => st.S)
@@ -19,6 +20,20 @@ export function NutritionSettingsSheet({ close }) {
   const [workoutBonus, setWorkoutBonus] = useState(p0.workoutBonus !== false)
   const [manualKcal, setManualKcal] = useState(p0.manualTarget?.kcal ?? null)
   const [manualProtein, setManualProtein] = useState(p0.manualTarget?.protein ?? null)
+  const [hasMfdsKey, setHasMfdsKey] = useState(false)
+  const [mfdsDraft, setMfdsDraft] = useState('')
+
+  useEffect(() => {
+    getMfdsApiKey().then(k => setHasMfdsKey(!!k)).catch(() => {})
+  }, [])
+
+  const saveMfds = async () => {
+    const k = mfdsDraft.trim()
+    await setMfdsApiKey(k)
+    setHasMfdsKey(!!k)
+    setMfdsDraft('')
+    useUI.getState().toast(k ? t('MFDS API key saved on this device') : t('MFDS API key removed'))
+  }
 
   const draftProfile = {
     sex,
@@ -124,6 +139,26 @@ export function NutritionSettingsSheet({ close }) {
             <span>{t('Manual protein override (g)')}</span>
             <NumberField nullable decimal={false} value={manualProtein} placeholder={String(preview.protein)} onChange={setManualProtein} />
           </label>
+        </div>
+
+        <div className="nut-upload-box" style={{ marginBottom: 0 }}>
+          <div className="row between" style={{ marginBottom: 4 }}>
+            <span className="small" style={{ fontWeight: 600 }}>{t('Korean MFDS API key (on this device only)')}</span>
+            {hasMfdsKey && <span className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>{t('MFDS OK')}</span>}
+          </div>
+          <div className="small muted" style={{ marginBottom: 6 }}>
+            {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <TextField
+              type="password"
+              value={mfdsDraft}
+              onChange={e => setMfdsDraft(e.target.value)}
+              placeholder={hasMfdsKey ? t('Enter new key or leave blank to clear') : t('Paste data.go.kr service key')}
+              style={{ flex: 1 }}
+            />
+            <Button size="sm" variant="tinted" onClick={saveMfds}>{t('Save')}</Button>
+          </div>
         </div>
       </div>
 

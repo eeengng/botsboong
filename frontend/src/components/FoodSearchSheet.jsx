@@ -1,6 +1,6 @@
 // Food search, Korean MFDS + Open Food Facts lookup, barcode scan, recent foods,
 // custom foods, and recipe logging sheet (opened from views/Nutrition.jsx).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
@@ -10,7 +10,7 @@ import {
   deleteRecipe, recentFoodsOf, recipesOf, recipeToFoodItem, saveCustomFood, saveRecipe,
 } from '../lib/nutrition/diary.ts'
 import { proteinInventoryOf, proteinToFoodItem } from '../lib/nutrition/protein.ts'
-import { lookupBarcode, searchFoods } from '../lib/nutrition/food-client.ts'
+import { getMfdsApiKey, lookupBarcode, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
 import { scanCode, webScanner } from '../lib/scan.js'
 import CameraScan from './CameraScan.jsx'
 import Icon from './Icon.jsx'
@@ -25,6 +25,13 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [scanning, setScanning] = useState(false)
+  const [mfdsOpen, setMfdsOpen] = useState(false)
+  const [hasMfdsKey, setHasMfdsKey] = useState(false)
+  const [mfdsDraft, setMfdsDraft] = useState('')
+
+  useEffect(() => {
+    getMfdsApiKey().then(k => setHasMfdsKey(!!k)).catch(() => {})
+  }, [])
 
   const [picked, setPicked] = useState(null)
   const [grams, setGrams] = useState(100)
@@ -51,6 +58,23 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const selectFood = food => {
     setPicked(food)
     setGrams(food.servingG && food.servingG > 0 ? food.servingG : 100)
+  }
+
+  const saveMfdsKey = async () => {
+    const k = mfdsDraft.trim()
+    await setMfdsApiKey(k)
+    setHasMfdsKey(!!k)
+    setMfdsDraft('')
+    setMfdsOpen(false)
+    useUI.getState().toast(k ? t('MFDS API key saved on this device') : t('MFDS API key removed'))
+    if (k && query.trim()) {
+      setLoading(true)
+      try {
+        setResult(await searchFoods(query.trim(), { source, mfdsApiKey: k }))
+      } finally {
+        setLoading(false)
+      }
+    }
   }
 
   const runSearch = async e => {
@@ -250,7 +274,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
             </Button>
           </form>
 
-          <div className="nut-chips">
+          <div className="nut-chips" style={{ alignItems: 'center' }}>
             {[
               ['all', t('All')],
               ['kr', t('Korean DB (MFDS)')],
@@ -260,11 +284,39 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                 {lbl}
               </button>
             ))}
+            <button
+              type="button"
+              className={'chip' + (mfdsOpen ? ' on' : '')}
+              onClick={() => setMfdsOpen(o => !o)}
+              style={{ marginInlineStart: 'auto', ...(hasMfdsKey ? { color: 'var(--green)' } : {}) }}
+            >
+              {hasMfdsKey ? t('MFDS OK') : t('MFDS key')}
+            </button>
           </div>
 
-          {result?.sources.kr === 'unconfigured' && (source === 'kr' || source === 'all') && (
-            <div className="small muted" style={{ marginBottom: 8 }}>
-              {t('Set MFDS_API_KEY on your server to enable Korean MFDS search.')}
+          {mfdsOpen && (
+            <div className="nut-upload-box" style={{ marginBottom: 8 }}>
+              <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>{t('Korean MFDS API key (on this device only)')}</div>
+              <div className="small muted" style={{ marginBottom: 6 }}>
+                {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <TextField
+                  type="password"
+                  value={mfdsDraft}
+                  onChange={e => setMfdsDraft(e.target.value)}
+                  placeholder={hasMfdsKey ? t('Enter new key or leave blank to clear') : t('Paste data.go.kr service key')}
+                  style={{ flex: 1 }}
+                />
+                <Button size="sm" variant="primary" onClick={saveMfdsKey}>{t('Save')}</Button>
+              </div>
+            </div>
+          )}
+
+          {result?.sources.kr === 'unconfigured' && (source === 'kr' || source === 'all') && !mfdsOpen && (
+            <div className="row between small muted" style={{ marginBottom: 8, gap: 6 }}>
+              <span>{t('Add your free MFDS API key to enable Korean food DB search.')}</span>
+              <Button size="sm" variant="ghost" onClick={() => setMfdsOpen(true)}>{t('MFDS key')}</Button>
             </div>
           )}
 

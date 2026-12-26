@@ -1,11 +1,64 @@
 // Unified food search & barcode client supporting:
-//   1. Korean MFDS Public Data API (식약처 식품영양성분DB) via openGym's server proxy
+//   1. Korean MFDS Public Data API (식약처 식품영양성분DB) via server proxy OR device-local API key
+//      (on Android/iOS Capacitor apps, `nativeFetch` bypasses CORS so MFDS works completely server-less).
 //   2. Open Food Facts (global packaged foods + barcode lookup, via server proxy or direct fallback)
-//
-// In guest / server-less browser mode, Open Food Facts still works directly; Korean MFDS requires
-// the openGym API server with MFDS_API_KEY configured (so the service key never ships to clients).
 import type { FoodItem, Macros } from '../../types/model.ts'
 import { cleanMacros } from './macros.ts'
+import { secureGet, secureRemove, secureSet } from '../coach-secrets.js'
+import { nativeFetch } from '../capacitor-fetch.js'
+
+const MFDS_URL = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02'
+const MFDS_KEY_STORAGE = 'nutrition_mfds_api_key'
+const MFDS_KEY_FALLBACK = 'og_nutrition_mfds_key'
+const HANGUL_RE = /[가-힣]/
+
+/** Reads the device-local Korean MFDS API key (Keystore/Keychain on mobile, localStorage on web). */
+export async function getMfdsApiKey(): Promise<string | null> {
+  try {
+    const v = await secureGet(MFDS_KEY_STORAGE)
+    if (v && v.trim()) return v.trim()
+  } catch { /* fallback below */ }
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MFDS_KEY_FALLBACK) : null
+    return v && v.trim() ? v.trim() : null
+  } catch {
+    return null
+  }
+}
+
+/** Saves (or clears when empty) the device-local Korean MFDS API key. Never synced to any server. */
+export async function setMfdsApiKey(key: string): Promise<void> {
+  const k = String(key || '').trim()
+  if (!k) {
+    await secureRemove(MFDS_KEY_STORAGE).catch(() => {})
+    try { if (typeof localStorage !== 'undefined') localStorage.removeItem(MFDS_KEY_FALLBACK) } catch { /* */ }
+    return
+  }
+  await secureSet(MFDS_KEY_STORAGE, k).catch(() => {})
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(MFDS_KEY_FALLBACK, k) } catch { /* */ }
+}
+
+/** Encodes a data.go.kr serviceKey once (avoiding double-encoding an already percent-encoded key). */
+export function encodeMfdsKey(rawKey: string): string {
+  const k = String(rawKey || '').trim()
+  if (!k) return ''
+  return /%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k)
+}
+
+function extractMfdsRows(body: unknown): Record<string, unknown>[] {
+  if (!body || typeof body !== 'object') return []
+  const b = body as Record<string, unknown>
+  const resp = b.response as Record<string, unknown> | undefined
+  const inner = (b.body || resp?.body || b.I2790 || b) as Record<string, unknown> | undefined
+  const items = inner?.items ?? inner?.row ?? []
+  if (Array.isArray(items)) return items as Record<string, unknown>[]
+  if (items && typeof items === 'object') {
+    const it = (items as Record<string, unknown>).item
+    if (Array.isArray(it)) return it as Record<string, unknown>[]
+    if (it && typeof it === 'object') return [it as Record<string, unknown>]
+  }
+  return []
+}
 
 export type SearchSource = 'all' | 'kr' | 'off'
 
@@ -129,20 +182,33 @@ async function lookupOffBarcodeDirect(barcode: string, fetchFn: typeof fetch): P
   return normalizeOffProduct({ code: clean, ...body.product })
 }
 
+async function searchMfdsDirect(query: string, apiKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
+  const encoded = encodeMfdsKey(apiKey)
+  if (!encoded) return []
+  const url = `${MFDS_URL}?serviceKey=${encoded}&type=json&pageNo=1&numOfRows=20&FOOD_NM_KR=${encodeURIComponent(query)}`
+  const r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(10000) })
+  if (!r.ok) throw new Error('mfds-status-' + r.status)
+  const body = await r.json()
+  return extractMfdsRows(body)
+    .map(normalizeMfdsItem)
+    .filter((x): x is FoodItem => x !== null)
+}
+
 /**
- * Searches foods through openGym's server proxy (`/api/nutrition/search`), which queries Korean
- * MFDS + Open Food Facts safely without exposing API keys or hitting browser CORS limits.
- * Falls back to direct Open Food Facts lookup when no server proxy is reachable (e.g. guest mode).
+ * Searches foods through openGym's server proxy (`/api/nutrition/search`), or directly using
+ * a device-local MFDS API key (via CapacitorHttp on mobile, zero CORS) + Open Food Facts.
  */
 export async function searchFoods(
   query: string,
-  opts: { source?: SearchSource; apiBase?: string; fetchFn?: typeof fetch } = {},
+  opts: { source?: SearchSource; apiBase?: string; mfdsApiKey?: string; fetchFn?: typeof fetch } = {},
 ): Promise<FoodSearchResult> {
   const q = String(query || '').trim()
   if (!q) return { items: [], sources: {} }
   const source: SearchSource = opts.source || 'all'
   const fetchFn = opts.fetchFn || globalThis.fetch
+  const directFetch = opts.fetchFn || (nativeFetch as unknown as typeof fetch)
   const base = String(opts.apiBase || '').replace(/\/+$/, '')
+  const localMfdsKey = opts.mfdsApiKey !== undefined ? opts.mfdsApiKey.trim() : (await getMfdsApiKey())
 
   try {
     const r = await fetchFn(
@@ -151,24 +217,53 @@ export async function searchFoods(
     )
     if (r.ok) {
       const body = (await r.json()) as { items?: FoodItem[]; sources?: FoodSearchResult['sources'] }
-      return {
-        items: Array.isArray(body?.items) ? body.items : [],
-        sources: body?.sources || {},
+      const srvItems = Array.isArray(body?.items) ? body.items : []
+      const srvSources = body?.sources || {}
+      // If server returned MFDS or caller didn't need MFDS or no local key is set, return server response directly.
+      if (source === 'off' || srvSources.kr === 'ok' || !localMfdsKey) {
+        return { items: srvItems, sources: srvSources }
+      }
+      // Server had MFDS unconfigured, but device has a local MFDS key — augment with direct MFDS!
+      try {
+        const krItems = await searchMfdsDirect(q, localMfdsKey, directFetch)
+        const merged = (HANGUL_RE.test(q) || source === 'kr')
+          ? [...krItems, ...srvItems]
+          : [...srvItems, ...krItems]
+        return { items: merged, sources: { ...srvSources, kr: 'ok' } }
+      } catch {
+        return { items: srvItems, sources: { ...srvSources, kr: 'error' } }
       }
     }
   } catch {
-    // Fall through to direct Open Food Facts search below.
+    // Fall through to direct client/native search below.
   }
 
-  if (source === 'kr') {
-    return { items: [], sources: { kr: 'unconfigured' } }
-  }
-  try {
-    const items = await searchOffDirect(q, fetchFn)
-    return { items, sources: { off: 'ok', ...(source === 'all' ? { kr: 'unconfigured' } : {}) } }
-  } catch {
-    return { items: [], sources: { off: 'error' } }
-  }
+  const wantKr = source === 'all' || source === 'kr'
+  const wantOff = source === 'all' || source === 'off'
+  const [krRes, offRes] = await Promise.all([
+    wantKr
+      ? (localMfdsKey
+          ? searchMfdsDirect(q, localMfdsKey, directFetch)
+              .then(items => ({ status: 'ok' as const, items }))
+              .catch(() => ({ status: 'error' as const, items: [] as FoodItem[] }))
+          : Promise.resolve({ status: 'unconfigured' as const, items: [] as FoodItem[] }))
+      : Promise.resolve(null),
+    wantOff
+      ? searchOffDirect(q, directFetch)
+          .then(items => ({ status: 'ok' as const, items }))
+          .catch(() => ({ status: 'error' as const, items: [] as FoodItem[] }))
+      : Promise.resolve(null),
+  ])
+
+  const sources: FoodSearchResult['sources'] = {}
+  if (krRes) sources.kr = krRes.status
+  if (offRes) sources.off = offRes.status
+  const krItems = krRes ? krRes.items : []
+  const offItems = offRes ? offRes.items : []
+  const items = (HANGUL_RE.test(q) || source === 'kr')
+    ? [...krItems, ...offItems]
+    : [...offItems, ...krItems]
+  return { items, sources }
 }
 
 /**

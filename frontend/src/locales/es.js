@@ -6371,5 +6371,13 @@ export default {
   "Protein type": "Protein type",
   "Soy protein": "Soy protein",
   "Total stock weight": "Total stock weight",
-  "Whey protein": "Whey protein"
+  "Whey protein": "Whey protein",
+  "Add your free MFDS API key to enable Korean food DB search.": "Add your free MFDS API key to enable Korean food DB search.",
+  "Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.": "Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.",
+  "Korean MFDS API key (on this device only)": "Korean MFDS API key (on this device only)",
+  "MFDS API key removed": "MFDS API key removed",
+  "MFDS API key saved on this device": "MFDS API key saved on this device",
+  "MFDS OK": "MFDS OK",
+  "MFDS key": "MFDS key",
+  "Paste data.go.kr service key": "Paste data.go.kr service key"
 }
