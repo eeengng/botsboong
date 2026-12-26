@@ -67,14 +67,14 @@ export function ProteinCompareTab() {
                   </div>
                   {item.brand && <div className="small muted">{item.brand}</div>}
                 </div>
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row" style={{ gap: 6, flexShrink: 0 }}>
                   {idx === 0 && (
-                    <span className="tag" style={{ color: 'var(--green)', background: 'color-mix(in srgb, var(--green) 16%, transparent)' }}>
+                    <span className="tag nut-tag-nowrap" style={{ color: 'var(--green)', background: 'color-mix(in srgb, var(--green) 16%, transparent)' }}>
                       {t('Best value')}
                     </span>
                   )}
                   {idx > 0 && grade && (
-                    <span className="tag" style={{ color: grade.color, background: 'var(--surface-2)' }}>
+                    <span className="tag nut-tag-nowrap" style={{ color: grade.color, background: 'var(--surface-2)' }}>
                       {t(grade.label)}
                     </span>
                   )}

@@ -378,3 +378,32 @@ describe('AM/PM time parsing', () => {
     expect((legs.end - legs.start) / 60000).toBe(50)
   })
 })
+
+describe('Korean / CJK localized dates and Hevy CSV export', () => {
+  it('parses Korean and CJK dates (Hevy "26 12월 2026, 19:59", year-first, 오전/오후)', () => {
+    expect(parseWhen('26 12월 2026, 19:59')).toEqual({ d: '2026-12-26', t: 19 * 3600000 + 59 * 60000 })
+    expect(parseWhen('1 12월 2026, 14:20')).toEqual({ d: '2026-12-01', t: 14 * 3600000 + 20 * 60000 })
+    expect(parseWhen('26 12月 2026, 08:30')).toEqual({ d: '2026-12-26', t: 8 * 3600000 + 30 * 60000 })
+    expect(parseWhen('2026년 12월 26일 오후 7:59')).toEqual({ d: '2026-12-26', t: 19 * 3600000 + 59 * 60000 })
+    expect(parseWhen('2026. 12. 26. 19:59')).toEqual({ d: '2026-12-26', t: 19 * 3600000 + 59 * 60000 })
+  })
+
+  it('imports Korean Hevy CSV workouts with warmups, supersets, notes, and cardio', () => {
+    const csv = [
+      HEVY_HEAD,
+      '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","랫 풀다운 (머신)",,"",0,"normal",30,15,,,',
+      '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","루마니안 데드리프트 (바벨)",,"",0,"warmup",60,5,,,',
+      '"☠️ DAY 2•5 21세트","26 12월 2026, 19:59","26 12월 2026, 20:42","","루마니안 데드리프트 (바벨)",,"",1,"normal",90,10,,,',
+      '"🤬 DAY 1•4 23세트","25 12월 2026, 19:24","25 12월 2026, 20:34","","벤치 프레스 (덤벨)",,"",0,"normal",24,10,,,',
+      '"☠️ DAY 2•5 21세트","23 12월 2026, 21:43","23 12월 2026, 23:23","","트레드밀 (러닝머신)",,"",0,"normal",,,2.35,1706,',
+    ].join('\n')
+    const parsed = parseWorkoutCSV(csv, { unit: 'kg' })
+    expect(parsed.error).toBeUndefined()
+    expect(parsed.source).toBe('Hevy')
+    expect(parsed.skipped).toBe(0)
+    expect(parsed.workouts).toHaveLength(3)
+    expect(parsed.workouts.map(w => w.d)).toEqual(['2026-12-23', '2026-12-25', '2026-12-26'])
+    expect(parsed.warmups).toBe(1)
+    expect(parsed.sets).toBe(5)
+  })
+})

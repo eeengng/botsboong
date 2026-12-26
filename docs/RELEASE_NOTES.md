@@ -4,7 +4,15 @@
 
 ---
 
-## [v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) — Release별 APK 자동 배포 · 프로틴 다중 스크린샷 · 개별 통 재고 & 중복 자동 합산 (최신)
+## [v1.3.1](https://github.com/eeengng/botsboong/releases/tag/v1.3.1) — 한국어 Hevy CSV 가져오기 수정 & 컴팩트 UI 정렬 개선 (최신)
+* **한국어/CJK 운동기록 CSV 날짜 파싱 지원 (`import-csv.js`):**
+  * 한국어 Hevy CSV 내보내기의 `"26 12월 2026, 19:59"` 형식뿐 아니라 `"26 12月 2026"`, `"2026년 12월 26일 오후 7:59"`, `"2026. 12. 26. 19:59"` 형식까지 정상 인식하도록 개선해 가져올 데이터가 없다고 뜨던 문제를 해결했습니다.
+* **컴팩트·미니멀 UI 및 한글 라벨 정리:**
+  * 모바일 화면에서 줄바꿈·정렬 깨짐을 유발하던 긴 한글 키·버튼·탭 라벨을 간결하게 다듬고(`식단 / 프로틴 / 단성비`, `사진 업로드`, `API 키`, `텍스트`, `체성분`, `1스쿱 기록`, `보정` 등), 배지·KPI 타일·액션 바에 `white-space: nowrap`과 균형 잡힌 여백을 적용했습니다.
+
+---
+
+## [v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) — Release별 APK 자동 배포 · 프로틴 다중 스크린샷 · 개별 통 재고 & 중복 자동 합산
 * **GitHub Release별 Android `.apk` 자동 첨부:**
   * `v*` 버전 태그 푸시 시 `.github/workflows/android-debug.yml`이 `BotsboongHelper-<버전>-android.apk`를 빌드해 해당 버전의 **GitHub Release Assets에 직접 업로드**합니다. 이제 Actions Artifacts가 아닌 Releases 페이지에서 바로 `.apk`를 내려받을 수 있습니다.
 * **프로틴 다중 스크린샷(2장 이상) 동시 업로드 & 종합 분석:**

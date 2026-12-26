@@ -544,11 +544,23 @@ const monthOf = w => {
   return MON[k] || MON[k.slice(0, 4)] || MON[k.slice(0, 3)] || null
 }
 
-/** "2020-12-30 18:51:52" · "2024-03-07" · "2024/03/07" · "2024.03.07" · "22 Dec 2025, 08:00" · "21 août 2024, 18:00" · "07/03/2024" -> { d, t } */
+/** "2020-12-30 18:51:52" · "2024-03-07" · "2024/03/07" · "2024.03.07" · "22 Dec 2025, 08:00" · "26 12월 2026, 19:59" · "21 août 2024, 18:00" · "07/03/2024" -> { d, t } */
 export function parseWhen(s) {
   const v = String(s || '').trim()
   let m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?[Mm]\.?)?)?/)
   if (m) return calendarDay(m[1], m[2], m[3], m[4], m[5], m[6], m[7])
+  // Korean / CJK Hevy exports: "26 12월 2026, 19:59" · "26 12月 2026, 19:59"
+  m = v.match(/^(\d{1,2})\s+(\d{1,2})[월月]\s+(\d{4})(?:,?\s+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?[Mm]\.?)?)?/)
+  if (m) {
+    const ampm = m[8] || (m[4] === '오후' ? 'p' : m[4] === '오전' ? 'a' : undefined)
+    return calendarDay(m[3], m[2], m[1], m[5], m[6], m[7], ampm)
+  }
+  // Korean / CJK year-first dates: "2026년 12월 26일 19:59" · "2026. 12. 26. 19:59"
+  m = v.match(/^(\d{4})\s*[년年.]\s*(\d{1,2})\s*[월月.]\s*(\d{1,2})\s*[일日.]?(?:,?\s+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?[Mm]\.?)?)?/)
+  if (m) {
+    const ampm = m[8] || (m[4] === '오후' ? 'p' : m[4] === '오전' ? 'a' : undefined)
+    return calendarDay(m[1], m[2], m[3], m[5], m[6], m[7], ampm)
+  }
   // \p{L} rather than [A-Za-z]: the month word carries an accent in most languages.
   m = v.match(/^(\d{1,2})\s+(\p{L}{3,})\.?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp])\.?[Mm]\.?)?)?/u)
   let mon = m && monthOf(m[2])

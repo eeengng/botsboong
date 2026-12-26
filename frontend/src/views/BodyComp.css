@@ -31,12 +31,13 @@
 }
 .bc-kpi {
   text-align: left;
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: 9px 10px;
+  border-radius: 12px;
   border: 1px solid var(--sep);
   background: var(--surface-2);
   color: inherit;
   cursor: pointer;
+  min-width: 0;
   transition: transform 0.12s ease, border-color 0.15s ease;
 }
 .bc-kpi:active {
@@ -47,15 +48,21 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent);
 }
 .bc-kpi-lbl {
-  font-size: var(--fs-caption);
+  font-size: 11px;
   color: var(--label-2);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bc-kpi-val {
-  font-size: var(--fs-title3);
+  font-size: clamp(14px, 3.8vw, 17px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bc-kpi-delta {
   font-size: 11px;

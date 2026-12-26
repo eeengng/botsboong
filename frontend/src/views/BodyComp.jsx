@@ -224,12 +224,12 @@ export default function BodyComp() {
             <div style={{ fontWeight: 600 }}>{t('Auto-import from report screenshot')}</div>
             <div className="small muted">{t('Select Xiaomi Home or InBody screenshots to extract all 5 metrics automatically.')}</div>
           </div>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPhotoPick} />
-            <Button size="sm" variant="primary" icon="camera" disabled={ocrBusy} onClick={() => fileRef.current?.click()}>
+            <Button size="sm" variant="primary" icon="camera" disabled={ocrBusy} onClick={() => fileRef.current?.click()} style={{ whiteSpace: 'nowrap' }}>
               {ocrBusy ? t('Analyzing screenshot...') : t('Select photos')}
             </Button>
-            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={hasKey ? { color: 'var(--green)' } : undefined}>
+            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ whiteSpace: 'nowrap', ...(hasKey ? { color: 'var(--green)' } : {}) }}>
               {hasKey ? t('Gemini OK') : t('Gemini key')}
             </Button>
           </div>

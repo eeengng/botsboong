@@ -102,7 +102,7 @@ export function ProteinInventoryTab({ iso }) {
                   </div>
                 </div>
                 {est.lowStock && (
-                  <span className="tag" style={{ color: 'var(--orange)', background: 'color-mix(in srgb, var(--orange) 16%, transparent)' }}>
+                  <span className="tag nut-tag-nowrap" style={{ color: 'var(--orange)', background: 'color-mix(in srgb, var(--orange) 16%, transparent)' }}>
                     {t('Low stock')}
                   </span>
                 )}
@@ -115,13 +115,13 @@ export function ProteinInventoryTab({ iso }) {
                   </span>
                   <span className="small muted"> / {est.packGrams.toLocaleString('ko-KR')}g ({est.currentPackPct}%)</span>
                 </div>
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row" style={{ gap: 6, flexShrink: 0 }}>
                   {est.unopenedPacks > 0 && (
-                    <span className="tag" style={{ color: 'var(--blue)', background: 'color-mix(in srgb, var(--blue) 16%, transparent)' }}>
+                    <span className="tag nut-tag-nowrap" style={{ color: 'var(--blue)', background: 'color-mix(in srgb, var(--blue) 16%, transparent)' }}>
                       {t('+{0} unopened', String(est.unopenedPacks))}
                     </span>
                   )}
-                  <span className="small" style={{ fontWeight: 600 }}>
+                  <span className="small nut-tag-nowrap" style={{ fontWeight: 600 }}>
                     {t('{0} scoops left', String(est.currentPackServingsLeft))}
                   </span>
                 </div>

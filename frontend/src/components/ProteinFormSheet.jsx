@@ -195,8 +195,8 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
 
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFilePick} />
       <div className="nut-upload-box">
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Button size="sm" variant="tinted" icon="camera" onClick={() => fileRef.current?.click()} disabled={parsing} style={{ flex: 1 }}>
+        <div className="nut-action-bar">
+          <Button size="sm" variant="tinted" icon="camera" onClick={() => fileRef.current?.click()} disabled={parsing} style={{ flex: 1, minWidth: 0 }}>
             {parsing
               ? t('Analyzing screenshot...')
               : photos.length > 0
