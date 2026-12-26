@@ -6394,5 +6394,11 @@ export default {
   "Re-analyze all {0} screenshots": "Re-analyze all {0} screenshots",
   "Tubs / packs": "Tubs / packs",
   "Upload screenshots (price + nutrition)": "Upload screenshots (price + nutrition)",
-  "Weight per tub (g)": "Weight per tub (g)"
+  "Weight per tub (g)": "Weight per tub (g)",
+  "Merge duplicates ({0})": "Merge duplicates ({0})",
+  "Merged {0} duplicate stock item(s)": "Merged {0} duplicate stock item(s)",
+  "Protein type": "Protein type",
+  "Soy protein": "Soy protein",
+  "Total stock weight": "Total stock weight",
+  "Whey protein": "Whey protein"
 }

@@ -3,7 +3,7 @@
 import { todayISO, uid } from '../format.ts'
 import { secureGet, secureRemove, secureSet } from '../coach-secrets.js'
 import type {
-  FoodItem, ISODate, ProteinCompareItem, ProteinInventoryItem, State,
+  FoodItem, ISODate, ProteinCompareItem, ProteinInventoryItem, ProteinType, State,
 } from '../../types/model.ts'
 import { cleanMacros } from './macros.ts'
 import { shiftISO } from './diary.ts'
@@ -206,16 +206,141 @@ export function proteinToFoodItem(item: ProteinInventoryItem): FoodItem | null {
   }
 }
 
+/* ---------- Protein type classification & stock totals ---------- */
+
+/** Classifies a supplement into whey (유청단백), soy (대두단백), or other/blend. */
+export function detectProteinType(item: {
+  name?: string
+  brand?: string
+  flavor?: string
+  proteinType?: ProteinType
+}): ProteinType {
+  if (item.proteinType === 'whey' || item.proteinType === 'soy' || item.proteinType === 'other') {
+    return item.proteinType
+  }
+  const text = `${item.name || ''} ${item.brand || ''} ${item.flavor || ''}`
+  if (/소이|대두|식물성|완두|비건|\bsoy\b|\bisp\b|\bpea\b|\bplant\b|\bvegan\b/i.test(text)) return 'soy'
+  if (/웨이|유청|\bwpc\b|\bwpi\b|\bwph\b|\bwhey\b|isolate|concentrate|프로틴|protein/i.test(text)) return 'whey'
+  return 'other'
+}
+
+export interface ProteinStockSummary {
+  totalRemainingGrams: number
+  totalServingsLeft: number
+  byType: Record<ProteinType, number>
+  duplicateCount: number
+}
+
+/** Computes total remaining product weight (g) across active inventory, split by whey/soy/other. */
+export function proteinStockSummary(
+  S: Partial<State> | null | undefined,
+  today: ISODate = todayISO(),
+): ProteinStockSummary {
+  const items = proteinInventoryOf(S)
+  const byType: Record<ProteinType, number> = { whey: 0, soy: 0, other: 0 }
+  let totalRemainingGrams = 0
+  let totalServingsLeft = 0
+  const seenKeys = new Set<string>()
+  let duplicateCount = 0
+
+  for (const item of items) {
+    const est = estimateProteinStock(S, item, today)
+    const pt = detectProteinType(item)
+    totalRemainingGrams += est.remainingGrams
+    totalServingsLeft += est.servingsLeft
+    byType[pt] += est.remainingGrams
+    const key = proteinIdentityKey(item)
+    if (key) {
+      if (seenKeys.has(key)) duplicateCount++
+      else seenKeys.add(key)
+    }
+  }
+
+  return {
+    totalRemainingGrams: Math.round(totalRemainingGrams),
+    totalServingsLeft: Math.round(totalServingsLeft * 10) / 10,
+    byType: {
+      whey: Math.round(byType.whey),
+      soy: Math.round(byType.soy),
+      other: Math.round(byType.other),
+    },
+    duplicateCount,
+  }
+}
+
 /* ---------- Stamped-map CRUD ---------- */
 
-/** Normalizes a supplement identity key (ignoring spaces, punctuation, and weight/pack suffixes). */
+/**
+ * Normalizes a supplement identity key so minor OCR/naming variations merge into one stock card:
+ * - Strips parenthetical brand aliases like "메이지 (Meiji)" -> "메이지"
+ * - Strips weight/pack suffixes ("700g, 2개", "2.5kg")
+ * - Strips flavor suffix words ("맛", "풍미", "향", "flavor")
+ * - Avoids duplicating `flavor` when `name` already contains it
+ */
 export function proteinIdentityKey(item: { name?: string; brand?: string; flavor?: string }): string {
-  const clean = (v?: string) => String(v || '')
+  const cleanBrand = (v?: string) => String(v || '')
+    .replace(/\([^)]*\)/g, '')
     .toLowerCase()
-    .replace(/\d+(?:\.\d+)?\s*(?:kg|g|lb|lbs|파운드|개|통|팩|포)/gi, '')
     .replace(/[\s,.\-_/()[\]·]+/g, '')
     .trim()
-  return [clean(item.brand), clean(item.name), clean(item.flavor)].filter(Boolean).join('|')
+  const cleanCore = (v?: string) => String(v || '')
+    .toLowerCase()
+    .replace(/\d+(?:\.\d+)?\s*(?:kg|g|lb|lbs|파운드|개|통|팩|포)/gi, '')
+    .replace(/(?:풍미|맛|향|flavor|flavour|taste)/gi, '')
+    .replace(/[\s,.\-_/()[\]·]+/g, '')
+    .trim()
+  const b = cleanBrand(item.brand)
+  const n = cleanCore(item.name)
+  const f = cleanCore(item.flavor)
+  const parts = [b, n]
+  if (f && !n.includes(f)) parts.push(f)
+  return parts.filter(Boolean).join('|')
+}
+
+/** Merges any existing duplicate inventory items sharing the same `proteinIdentityKey` into one card each. */
+export function consolidateDuplicateProteins(s: Partial<State>, now: number = Date.now()): number {
+  if (!isMap(s.proteinInventory)) return 0
+  const items = proteinInventoryOf(s)
+  const groups = new Map<string, ProteinInventoryItem[]>()
+  for (const item of items) {
+    const key = proteinIdentityKey(item)
+    if (!key) continue
+    const list = groups.get(key) || []
+    list.push(item)
+    groups.set(key, list)
+  }
+  let mergedCount = 0
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    // Keep the newest item as primary and fold older duplicates' packs/weight into it.
+    const [primary, ...dups] = group
+    if (!primary) continue
+    let packCount = Math.max(1, Math.round(Number(primary.packCount) || 1))
+    const packGrams = Math.max(
+      1,
+      Math.round(Number(primary.packGrams) || (Number(primary.totalGrams) || 1000) / packCount),
+    )
+    let totalGrams = Math.max(1, Math.round(Number(primary.totalGrams) || packGrams * packCount))
+    let manualAdjustG = Number(primary.manualAdjustG) || 0
+    for (const d of dups) {
+      const dPacks = Math.max(1, Math.round(Number(d.packCount) || 1))
+      const dPackG = Math.max(1, Math.round(Number(d.packGrams) || (Number(d.totalGrams) || packGrams) / dPacks))
+      packCount += dPacks
+      totalGrams += Math.max(1, Math.round(Number(d.totalGrams) || dPackG * dPacks))
+      manualAdjustG += Number(d.manualAdjustG) || 0
+      s.proteinInventory[d.id] = { id: d.id, _ts: now }
+      mergedCount++
+    }
+    s.proteinInventory[primary.id] = {
+      ...primary,
+      packGrams,
+      packCount,
+      totalGrams,
+      ...(manualAdjustG !== 0 ? { manualAdjustG: Math.round(manualAdjustG) } : {}),
+      _ts: now,
+    }
+  }
+  return mergedCount
 }
 
 /** Finds an existing active inventory item matching the same product (brand + name + flavor). */
@@ -260,6 +385,7 @@ export function saveProteinItem(
         packCount: prevPacks + addPacks,
         totalGrams: prevTotalG + addTotalG,
         ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
+        ...(input.proteinType ? { proteinType: input.proteinType } : {}),
         ...(Number(input.proteinPerServingG) > 0 ? { proteinPerServingG: Math.round(Number(input.proteinPerServingG) * 10) / 10 } : {}),
         ...(Number(input.servingG) > 0 ? { servingG: Math.round(Number(input.servingG) * 10) / 10 } : {}),
         _ts: now,
@@ -275,6 +401,7 @@ export function saveProteinItem(
     name,
     ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
     ...(input.flavor ? { flavor: String(input.flavor).trim().slice(0, 60) } : {}),
+    proteinType: detectProteinType(input),
     packGrams: singlePackG,
     packCount: addPacks,
     totalGrams: addTotalG,
@@ -345,6 +472,7 @@ export function saveCompareItem(
     id,
     name,
     ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
+    proteinType: detectProteinType(input),
     totalGrams: Math.max(1, Math.round(Number(input.totalGrams) || 1000)),
     servingG: Math.max(1, Math.round((Number(input.servingG) || 30) * 10) / 10),
     proteinPerServingG: Math.max(0, Math.round((Number(input.proteinPerServingG) || 22) * 10) / 10),
@@ -353,6 +481,7 @@ export function saveCompareItem(
     ...(Number(input.fatPerServingG) >= 0 && input.fatPerServingG != null ? { fatPerServingG: Math.round(Number(input.fatPerServingG) * 10) / 10 } : {}),
     price: Math.max(0, Math.round(Number(input.price) || 0)),
     currency: input.currency || 'KRW',
+    purchasedDate: ISO.test(String(input.purchasedDate || '')) ? input.purchasedDate : todayISO(),
     ...(input.note ? { note: String(input.note).trim().slice(0, 160) } : {}),
     _ts: now,
   }
@@ -390,6 +519,7 @@ export function promoteCompareToInventory(
   return saveProteinItem(s, {
     name: compareItem.name,
     brand: compareItem.brand,
+    proteinType: compareItem.proteinType,
     totalGrams: compareItem.totalGrams,
     servingG: compareItem.servingG,
     proteinPerServingG: compareItem.proteinPerServingG,
@@ -409,6 +539,7 @@ export interface ParsedProteinData {
   name?: string
   brand?: string
   flavor?: string
+  proteinType?: ProteinType
   /** Single tub/pack weight in grams (e.g. 700 for "700g, 2개"). */
   packGrams?: number
   /** Number of tubs/packs (e.g. 2 for "700g, 2개"). */
@@ -590,8 +721,8 @@ const geminiUrl = (model: string) =>
 const VISION_PROMPT = [
   'Extract protein supplement purchase, price, and nutrition details by combining ALL provided screenshots (Korean or English).',
   'Return ONLY a single JSON object (no markdown) with optional keys:',
-  '{"name":string,"brand":string,"flavor":string,"packGrams":number,"packCount":number,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
-  'Important: packGrams is the weight of ONE tub/bag in grams, packCount is how many tubs/bags (e.g. "700g, 2개" -> packGrams: 700, packCount: 2, totalGrams: 1400). Convert kg/lb to grams. price is the total selling price in KRW. Omit unknown keys.',
+  '{"name":string,"brand":string,"flavor":string,"proteinType":"whey"|"soy"|"other","packGrams":number,"packCount":number,"totalGrams":number,"servingG":number,"proteinPerServingG":number,"kcalPerServing":number,"carbsPerServingG":number,"fatPerServingG":number,"price":number}.',
+  'Important: proteinType must be "soy" for soy/plant/ISP/대두/소이 protein, "whey" for whey/WPC/WPI/WPH/유청/웨이 protein, else "other". packGrams is the weight of ONE tub/bag in grams, packCount is how many tubs/bags (e.g. "700g, 2개" -> packGrams: 700, packCount: 2, totalGrams: 1400). Convert kg/lb to grams. price is the total selling price in KRW. Omit unknown keys.',
 ].join(' ')
 
 function sanitizeVisionParsed(obj: unknown): ParsedProteinData {
@@ -601,6 +732,8 @@ function sanitizeVisionParsed(obj: unknown): ParsedProteinData {
   if (typeof r.name === 'string' && r.name.trim()) out.name = r.name.trim().slice(0, 120)
   if (typeof r.brand === 'string' && r.brand.trim()) out.brand = r.brand.trim().slice(0, 80)
   if (typeof r.flavor === 'string' && r.flavor.trim()) out.flavor = r.flavor.trim().slice(0, 60)
+  if (r.proteinType === 'whey' || r.proteinType === 'soy' || r.proteinType === 'other') out.proteinType = r.proteinType
+  else if (out.name) out.proteinType = detectProteinType(out)
   const posInt = (v: unknown, lo: number, hi: number) => {
     const n = Math.round(Number(v))
     return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined

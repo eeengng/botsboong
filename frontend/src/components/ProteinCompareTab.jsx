@@ -4,14 +4,21 @@
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
+import { fmtDate } from '../lib/format.ts'
 import {
-  deleteCompareItem, promoteCompareToInventory, proteinCompareOf,
+  deleteCompareItem, detectProteinType, promoteCompareToInventory, proteinCompareOf,
 } from '../lib/nutrition/protein.ts'
 import { ProteinFormSheet } from './ProteinFormSheet.jsx'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
 
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
+
+const TYPE_SECTIONS = [
+  { key: 'whey', label: 'Whey protein' },
+  { key: 'soy', label: 'Soy protein' },
+  { key: 'other', label: 'Other' },
+]
 
 const GRADE_META = {
   great: { label: 'Best value', color: 'var(--green)' },
@@ -34,6 +41,13 @@ export function ProteinCompareTab() {
     useUI.getState().toast(t('Added {0} to protein stock', item.name))
   }
 
+  const grouped = TYPE_SECTIONS
+    .map(sec => ({
+      ...sec,
+      list: ranked.filter(it => detectProteinType(it) === sec.key),
+    }))
+    .filter(sec => sec.list.length > 0)
+
   return (
     <>
       <div className="card">
@@ -54,74 +68,85 @@ export function ProteinCompareTab() {
           <Button variant="primary" icon="camera" onClick={openAdd}>{t('Add protein to compare')}</Button>
         </div>
       ) : (
-        ranked.map((item, idx) => {
-          const m = item.metrics
-          const grade = m.grade ? GRADE_META[m.grade] : null
-          return (
-            <div className={'card' + (idx === 0 ? ' nut-rank-best' : '')} key={item.id}>
-              <div className="row between" style={{ alignItems: 'flex-start', gap: 8 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>
-                    <span className="nut-rank-num">#{idx + 1}</span>
-                    {item.name}
-                  </div>
-                  {item.brand && <div className="small muted">{item.brand}</div>}
-                </div>
-                <div className="row" style={{ gap: 6, flexShrink: 0 }}>
-                  {idx === 0 && (
-                    <span className="tag nut-tag-nowrap" style={{ color: 'var(--green)', background: 'color-mix(in srgb, var(--green) 16%, transparent)' }}>
-                      {t('Best value')}
-                    </span>
-                  )}
-                  {idx > 0 && grade && (
-                    <span className="tag nut-tag-nowrap" style={{ color: grade.color, background: 'var(--surface-2)' }}>
-                      {t(grade.label)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="nut-kcal-row" style={{ marginTop: 10 }}>
-                <div>
-                  <span className="small muted">{t('Per 20g protein')} </span>
-                  <span style={{ fontSize: 'var(--fs-title2)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                    {fmtWon(m.pricePer20gProtein)}
-                  </span>
-                </div>
-                <span className="small muted">{t('Price')}: {fmtWon(item.price)}</span>
-              </div>
-
-              <div className="nut-macros" style={{ marginTop: 10 }}>
-                <div className="nut-macro">
-                  <div className="nut-macro-lbl">{t('Protein %')}</div>
-                  <div className="nut-macro-val">{m.proteinPct}%</div>
-                </div>
-                <div className="nut-macro">
-                  <div className="nut-macro-lbl">{t('Per scoop')}</div>
-                  <div className="nut-macro-val">{fmtWon(m.pricePerServing)}</div>
-                </div>
-                <div className="nut-macro">
-                  <div className="nut-macro-lbl">{t('Total')}</div>
-                  <div className="nut-macro-val">{m.servingsTotal} {t('scoops')}</div>
-                </div>
-              </div>
-
-              <div className="row" style={{ gap: 6, marginTop: 10 }}>
-                <Button size="sm" variant="tinted" icon="plus" onClick={() => buyAndStock(item)} style={{ flex: 1 }}>
-                  {t('Purchased → Add to stock')}
-                </Button>
-                <button
-                  type="button"
-                  className="iconbtn"
-                  aria-label={t('Delete')}
-                  onClick={() => useStore.getState().update(s => deleteCompareItem(s, item.id))}
-                >
-                  <Icon name="trash" />
-                </button>
-              </div>
+        grouped.map(sec => (
+          <div key={sec.key}>
+            <div className="nut-sec-head">
+              <span>{t(sec.label)} ({sec.list.length})</span>
             </div>
-          )
-        })
+            {sec.list.map((item, idx) => {
+              const m = item.metrics
+              const grade = m.grade ? GRADE_META[m.grade] : null
+              return (
+                <div className={'card' + (idx === 0 ? ' nut-rank-best' : '')} key={item.id}>
+                  <div className="row between" style={{ alignItems: 'flex-start', gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600 }}>
+                        <span className="nut-rank-num">#{idx + 1}</span>
+                        {item.name}
+                      </div>
+                      <div className="small muted">
+                        {item.brand ? item.brand + ' · ' : ''}
+                        {item.purchasedDate ? fmtDate(item.purchasedDate, true) + ' · ' : ''}
+                        {item.totalGrams ? `${Number(item.totalGrams).toLocaleString('ko-KR')}g` : ''}
+                      </div>
+                    </div>
+                    <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                      {idx === 0 && (
+                        <span className="tag nut-tag-nowrap" style={{ color: 'var(--green)', background: 'color-mix(in srgb, var(--green) 16%, transparent)' }}>
+                          {t('Best value')}
+                        </span>
+                      )}
+                      {idx > 0 && grade && (
+                        <span className="tag nut-tag-nowrap" style={{ color: grade.color, background: 'var(--surface-2)' }}>
+                          {t(grade.label)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="nut-kcal-row" style={{ marginTop: 10 }}>
+                    <div>
+                      <span className="small muted">{t('Per 20g protein')} </span>
+                      <span style={{ fontSize: 'var(--fs-title2)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtWon(m.pricePer20gProtein)}
+                      </span>
+                    </div>
+                    <span className="small muted">{t('Price')}: {fmtWon(item.price)}</span>
+                  </div>
+
+                  <div className="nut-macros" style={{ marginTop: 10 }}>
+                    <div className="nut-macro">
+                      <div className="nut-macro-lbl">{t('Protein %')}</div>
+                      <div className="nut-macro-val">{m.proteinPct}%</div>
+                    </div>
+                    <div className="nut-macro">
+                      <div className="nut-macro-lbl">{t('Per scoop')}</div>
+                      <div className="nut-macro-val">{fmtWon(m.pricePerServing)}</div>
+                    </div>
+                    <div className="nut-macro">
+                      <div className="nut-macro-lbl">{t('Total')}</div>
+                      <div className="nut-macro-val">{m.servingsTotal} {t('scoops')}</div>
+                    </div>
+                  </div>
+
+                  <div className="row" style={{ gap: 6, marginTop: 10 }}>
+                    <Button size="sm" variant="tinted" icon="plus" onClick={() => buyAndStock(item)} style={{ flex: 1 }}>
+                      {t('Purchased → Add to stock')}
+                    </Button>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Delete')}
+                      onClick={() => useStore.getState().update(s => deleteCompareItem(s, item.id))}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ))
       )}
     </>
   )

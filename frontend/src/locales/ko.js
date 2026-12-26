@@ -6365,5 +6365,11 @@ export default {
   "Re-analyze all {0} screenshots": "다시 분석 ({0}장)",
   "Tubs / packs": "수량 (통)",
   "Upload screenshots (price + nutrition)": "사진 업로드",
-  "Weight per tub (g)": "1통 용량 (g)"
+  "Weight per tub (g)": "1통 용량 (g)",
+  "Merge duplicates ({0})": "중복 통합 ({0})",
+  "Merged {0} duplicate stock item(s)": "중복 재고 {0}건을 하나로 통합했어요",
+  "Protein type": "단백질 종류",
+  "Soy protein": "대두단백",
+  "Total stock weight": "보유 총 중량",
+  "Whey protein": "유청단백"
 }

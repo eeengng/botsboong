@@ -323,3 +323,19 @@
   color: var(--label-2);
   margin-inline-end: 6px;
 }
+.nut-total-bar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sep);
+}
+.nut-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 6px;
+  margin-top: 4px;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}

@@ -199,12 +199,17 @@ export interface NutritionRecipe {
   _ts?: Millis
 }
 
+/** Primary protein source category for grouping stock & cost comparisons. */
+export type ProteinType = 'whey' | 'soy' | 'other'
+
 /** A protein supplement tub/bag in inventory, linked to nutritionDays consumption (lib/nutrition/protein.ts). */
 export interface ProteinInventoryItem {
   id: string
   name?: string
   brand?: string
   flavor?: string
+  /** Protein source category: whey (유청단백), soy (대두단백), or other/blend. */
+  proteinType?: ProteinType
   /** Net weight of a single tub/bag in grams (e.g. 700 for 700g tub). */
   packGrams?: number
   /** Total number of tubs/bags purchased/accumulated (e.g. 2 for 2 tubs). */
@@ -237,6 +242,7 @@ export interface ProteinCompareItem {
   id: string
   name?: string
   brand?: string
+  proteinType?: ProteinType
   totalGrams?: number
   servingG?: number
   proteinPerServingG?: number
@@ -245,6 +251,7 @@ export interface ProteinCompareItem {
   fatPerServingG?: number
   price?: number
   currency?: string
+  purchasedDate?: ISODate
   note?: string
   _ts?: Millis
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  calibrateProteinRemaining, deleteCompareItem, deleteProteinItem, estimateProteinStock,
-  parseProteinImage, parseProteinText, promoteCompareToInventory, proteinCompareOf,
-  proteinInventoryOf, proteinMetrics, proteinToFoodItem, saveCompareItem, saveProteinItem,
+  calibrateProteinRemaining, consolidateDuplicateProteins, deleteCompareItem, deleteProteinItem,
+  detectProteinType, estimateProteinStock, parseProteinImage, parseProteinText,
+  promoteCompareToInventory, proteinCompareOf, proteinIdentityKey, proteinInventoryOf,
+  proteinMetrics, proteinStockSummary, proteinToFoodItem, saveCompareItem, saveProteinItem,
 } from './protein.ts'
 import { addMealEntry } from './diary.ts'
 import type { State } from '../../types/model.ts'
@@ -133,6 +134,53 @@ describe('protein stock estimation linked with nutritionDays', () => {
     expect(proteinInventoryOf(s)).toHaveLength(1)
     expect(merged.packCount).toBe(3)
     expect(merged.totalGrams).toBe(2100)
+  })
+
+  it('normalizes flavor/brand variants, consolidates existing duplicates, and summarizes whey/soy stock weight', () => {
+    // "초콜릿 풍미" vs "초콜릿" and "메이지 (Meiji)" vs "메이지" produce identical keys
+    expect(proteinIdentityKey({ brand: '프로틴네이션', name: '피플스 프로틴 초콜릿 풍미', flavor: '초콜릿 풍미' }))
+      .toBe(proteinIdentityKey({ brand: '프로틴네이션', name: '피플스 프로틴 초콜릿 풍미', flavor: '초콜릿' }))
+    expect(proteinIdentityKey({ brand: '메이지 (Meiji)', name: '자바스 웨이 프로틴 100 말차 맛', flavor: '말차' }))
+      .toBe(proteinIdentityKey({ brand: '메이지', name: '자바스 웨이 프로틴 100 말차 맛', flavor: '말차 맛' }))
+
+    // Whey vs Soy detection
+    expect(detectProteinType({ name: '자바스 웨이 프로틴 100' })).toBe('whey')
+    expect(detectProteinType({ name: '마이프로틴 소이 프로틴 아이솔레이트 대두단백' })).toBe('soy')
+
+    // Consolidate two pre-existing duplicate stock items + summarize total product weight by type
+    const s: Partial<State> = {
+      proteinInventory: {
+        p_1: {
+          id: 'p_1', name: '피플스 프로틴 초콜릿 풍미', brand: '프로틴네이션', flavor: '초콜릿 풍미',
+          proteinType: 'whey', packGrams: 700, packCount: 2, totalGrams: 1400, servingG: 30, proteinPerServingG: 22,
+          purchasedDate: '2026-12-26', purchasedAt: 1000, _ts: 1000,
+        },
+        p_2: {
+          id: 'p_2', name: '피플스 프로틴 초콜릿 풍미', brand: '프로틴네이션', flavor: '초콜릿',
+          proteinType: 'whey', packGrams: 700, packCount: 2, totalGrams: 1400, servingG: 35, proteinPerServingG: 24.2,
+          purchasedDate: '2026-12-27', purchasedAt: 2000, _ts: 2000,
+        },
+        p_3: {
+          id: 'p_3', name: '소이 프로틴 아이솔레이트', brand: '마이프로틴',
+          packGrams: 1000, packCount: 1, totalGrams: 1000, servingG: 30, proteinPerServingG: 27,
+          purchasedDate: '2026-12-27', purchasedAt: 3000, _ts: 3000,
+        },
+      },
+    }
+    expect(proteinStockSummary(s, '2026-12-27').duplicateCount).toBe(1)
+    expect(consolidateDuplicateProteins(s, 4000)).toBe(1)
+    expect(proteinInventoryOf(s)).toHaveLength(2)
+
+    const sum = proteinStockSummary(s, '2026-12-27')
+    expect(sum.duplicateCount).toBe(0)
+    expect(sum.totalRemainingGrams).toBe(3800)
+    expect(sum.byType.whey).toBe(2800)
+    expect(sum.byType.soy).toBe(1000)
+
+    // Compare tab stores each purchase independently (same product, different purchase prices)
+    saveCompareItem(s, { name: '피플스 프로틴 초콜릿 풍미', totalGrams: 1400, servingG: 35, proteinPerServingG: 24.2, price: 30000, purchasedDate: '2026-12-26' }, 5000)
+    saveCompareItem(s, { name: '피플스 프로틴 초콜릿 풍미', totalGrams: 1400, servingG: 35, proteinPerServingG: 24.2, price: 47630, purchasedDate: '2026-12-27' }, 6000)
+    expect(proteinCompareOf(s)).toHaveLength(2)
   })
 })
 

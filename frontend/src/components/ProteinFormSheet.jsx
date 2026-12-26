@@ -7,11 +7,11 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import {
-  findMatchingProteinItem, getVisionApiKey, parseProteinImages, parseProteinText,
+  detectProteinType, findMatchingProteinItem, getVisionApiKey, parseProteinImages, parseProteinText,
   proteinMetrics, saveCompareItem, saveProteinItem, setVisionApiKey,
 } from '../lib/nutrition/protein.ts'
 import Icon from './Icon.jsx'
-import { Button, NumberField, Switch, TextField } from './ui.jsx'
+import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
 
@@ -30,6 +30,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
   const [name, setName] = useState('')
   const [brand, setBrand] = useState('')
   const [flavor, setFlavor] = useState('')
+  const [proteinType, setProteinType] = useState('whey')
   const [packGrams, setPackGrams] = useState(1000)
   const [packCount, setPackCount] = useState(1)
   const [servingG, setServingG] = useState(30)
@@ -55,6 +56,8 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
     if (p.name) setName(p.name)
     if (p.brand) setBrand(p.brand)
     if (p.flavor) setFlavor(p.flavor)
+    if (p.proteinType) setProteinType(p.proteinType)
+    else if (p.name) setProteinType(detectProteinType(p))
     if (p.packGrams) setPackGrams(p.packGrams)
     else if (p.totalGrams) setPackGrams(Math.round(p.totalGrams / Math.max(1, p.packCount || 1)))
     if (p.packCount) setPackCount(p.packCount)
@@ -143,6 +146,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           name: cleanName,
           brand: brand.trim() || undefined,
           flavor: flavor.trim() || undefined,
+          proteinType,
           packGrams: Math.max(1, packGrams || 1000),
           packCount: count,
           totalGrams,
@@ -158,6 +162,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           saveCompareItem(s, {
             name: cleanName,
             brand: brand.trim() || undefined,
+            proteinType,
             totalGrams,
             servingG,
             proteinPerServingG,
@@ -165,12 +170,14 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
             carbsPerServingG,
             fatPerServingG,
             price,
+            purchasedDate: todayISO(),
           })
         }
       } else {
         saveCompareItem(s, {
           name: cleanName,
           brand: brand.trim() || undefined,
+          proteinType,
           totalGrams,
           servingG,
           proteinPerServingG,
@@ -178,6 +185,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           carbsPerServingG,
           fatPerServingG,
           price,
+          purchasedDate: todayISO(),
         })
       }
     })
@@ -289,6 +297,19 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           <span>{t('Product name')}</span>
           <TextField value={name} onChange={e => setName(e.target.value)} placeholder={t('e.g. Impact Whey Protein')} />
         </label>
+        <div className="nut-field">
+          <span>{t('Protein type')}</span>
+          <Segmented
+            of={t('Protein type')}
+            value={proteinType}
+            onChange={setProteinType}
+            options={[
+              { value: 'whey', label: t('Whey protein') },
+              { value: 'soy', label: t('Soy protein') },
+              { value: 'other', label: t('Other') },
+            ]}
+          />
+        </div>
         <div className="nut-grid2">
           <label className="nut-field">
             <span>{t('Brand (optional)')}</span>
