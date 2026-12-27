@@ -11,8 +11,10 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // 20000 + n since 1.4.7: always above the Wear OS app's code (n + 10000), see wear/build.gradle (#1687).
-        versionCode (project.hasProperty('versionCodeOverride') ? project.property('versionCodeOverride').toInteger() : 20059)
-        versionName (project.hasProperty('versionNameOverride') ? project.property('versionNameOverride').toString() : "1.4.7")
+        versionCode 20059
+        versionName "1.4.7"
+        if (project.hasProperty('versionCodeOverride')) versionCode project.property('versionCodeOverride').toInteger()
+        if (project.hasProperty('versionNameOverride')) versionName project.property('versionNameOverride').toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
