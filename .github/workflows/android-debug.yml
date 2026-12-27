@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build Android Release APK
 
 on:
   workflow_dispatch:
@@ -45,21 +45,26 @@ jobs:
           npx cap sync android
           node scripts/check-mobile-bundle.mjs
 
-      - name: Assemble Android Sideload Debug APK
+      - name: Assemble Signed Android Sideload Release APK
         working-directory: frontend/android
         run: |
           chmod +x gradlew
           VER_CODE=$((20100 + GITHUB_RUN_NUMBER))
           VER_NAME="${GITHUB_REF_NAME#v}"
-          ./gradlew :app:assembleSideloadDebug --no-daemon -PversionCodeOverride="$VER_CODE" -PversionNameOverride="$VER_NAME"
+          ./gradlew :app:assembleSideloadRelease --no-daemon -PversionCodeOverride="$VER_CODE" -PversionNameOverride="$VER_NAME"
 
       - name: Prepare versioned APK file
         run: |
-          APK=$(ls frontend/android/app/build/outputs/apk/sideload/debug/*.apk | head -n 1)
+          APK=$(ls frontend/android/app/build/outputs/apk/sideload/release/*-release.apk | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "Signed release APK not found!"
+            ls -la frontend/android/app/build/outputs/apk/sideload/release/
+            exit 1
+          fi
           TAG="${GITHUB_REF_NAME:-main}"
           cp "$APK" "BotsboongHelper-${TAG}-android.apk"
 
-      - name: Upload Debug APK Artifact
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BotsboongHelper-android-apk

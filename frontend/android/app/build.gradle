@@ -24,7 +24,7 @@ android {
     }
     signingConfigs {
         debug {
-            // Fixed debug keystore so CI-built APKs always share the same signing certificate
+            // Fixed keystore so CI-built APKs always share the same signing certificate
             // and update smoothly over previous versions without package conflict errors.
             def fixedKeystore = file("botsboong-debug.p12")
             if (fixedKeystore.exists()) {
@@ -33,6 +33,20 @@ android {
                 storePassword "android"
                 keyAlias "botsboongdebug"
                 keyPassword "android"
+            }
+        }
+        release {
+            // Fixed signing config for signed sideload Release APKs (debuggable=false, ARM-only,
+            // v1 + v2 signing) so every release updates smoothly in-place with data preserved.
+            def fixedKeystore = file("botsboong-debug.p12")
+            if (fixedKeystore.exists()) {
+                storeFile fixedKeystore
+                storeType "PKCS12"
+                storePassword "android"
+                keyAlias "botsboongdebug"
+                keyPassword "android"
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
@@ -52,6 +66,7 @@ android {
             ndk {
                 abiFilters 'arm64-v8a', 'armeabi-v7a'
             }
+            signingConfig signingConfigs.release
         }
         debug {
             // Test build installs side-by-side with the real app: its own applicationId, so both
