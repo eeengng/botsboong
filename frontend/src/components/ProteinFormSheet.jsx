@@ -7,16 +7,18 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import {
-  detectProteinType, findMatchingProteinItem, getVisionApiKey, parseProteinImages, parseProteinText,
-  proteinMetrics, saveCompareItem, saveProteinItem, setVisionApiKey,
+  detectProteinType, findMatchingProteinItem, getVisionApiKey, mergeProteinItems,
+  parseProteinImages, parseProteinText, proteinInventoryOf, proteinMetrics,
+  saveCompareItem, saveProteinItem, setVisionApiKey,
 } from '../lib/nutrition/protein.ts'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
 
-export function ProteinFormSheet({ mode = 'inventory', close }) {
+export function ProteinFormSheet({ mode = 'inventory', editItem = null, close }) {
   const S = useStore(st => st.S)
+  const isEdit = Boolean(editItem?.id)
   const fileRef = useRef(null)
   const [photos, setPhotos] = useState([]) // [{ file, url }]
   const [parsing, setParsing] = useState(false)
@@ -27,28 +29,36 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
   const [hasKey, setHasKey] = useState(false)
   const [keyDraft, setKeyDraft] = useState('')
 
-  const [name, setName] = useState('')
-  const [brand, setBrand] = useState('')
-  const [flavor, setFlavor] = useState('')
-  const [proteinType, setProteinType] = useState('whey')
-  const [packGrams, setPackGrams] = useState(1000)
-  const [packCount, setPackCount] = useState(1)
-  const [servingG, setServingG] = useState(30)
-  const [proteinPerServingG, setProteinPerServingG] = useState(22)
-  const [kcalPerServing, setKcalPerServing] = useState(120)
-  const [carbsPerServingG, setCarbsPerServingG] = useState(3)
-  const [fatPerServingG, setFatPerServingG] = useState(1.5)
-  const [price, setPrice] = useState(55000)
-  const [alsoCompare, setAlsoCompare] = useState(mode === 'inventory')
+  const initPackCount = Math.max(1, Math.round(Number(editItem?.packCount) || 1))
+  const initPackGrams = Math.max(1, Math.round(Number(editItem?.packGrams) || (Number(editItem?.totalGrams) || 1000) / initPackCount))
+
+  const [name, setName] = useState(editItem?.name || '')
+  const [brand, setBrand] = useState(editItem?.brand || '')
+  const [flavor, setFlavor] = useState(editItem?.flavor || '')
+  const [proteinType, setProteinType] = useState(editItem ? detectProteinType(editItem) : 'whey')
+  const [packGrams, setPackGrams] = useState(editItem ? initPackGrams : 1000)
+  const [packCount, setPackCount] = useState(editItem ? initPackCount : 1)
+  const [servingG, setServingG] = useState(editItem?.servingG || 30)
+  const [proteinPerServingG, setProteinPerServingG] = useState(editItem?.proteinPerServingG ?? 22)
+  const [kcalPerServing, setKcalPerServing] = useState(editItem?.kcalPerServing ?? 120)
+  const [carbsPerServingG, setCarbsPerServingG] = useState(editItem?.carbsPerServingG ?? 3)
+  const [fatPerServingG, setFatPerServingG] = useState(editItem?.fatPerServingG ?? 1.5)
+  const [price, setPrice] = useState(editItem?.price ?? 55000)
+  const [alsoCompare, setAlsoCompare] = useState(!isEdit && mode === 'inventory')
+  const [mergeTargetId, setMergeTargetId] = useState('')
 
   useEffect(() => {
     getVisionApiKey().then(k => setHasKey(!!k)).catch(() => {})
   }, [])
 
+  const otherInventory = useMemo(
+    () => (isEdit && mode === 'inventory' ? proteinInventoryOf(S).filter(it => it.id !== editItem.id) : []),
+    [isEdit, mode, S, editItem],
+  )
   const totalGrams = Math.max(1, (packGrams || 0) * Math.max(1, packCount || 1))
   const duplicateMatch = useMemo(
-    () => (mode === 'inventory' && name.trim() ? findMatchingProteinItem(S, { name, brand, flavor }) : null),
-    [mode, S, name, brand, flavor],
+    () => (!isEdit && mode === 'inventory' && name.trim() ? findMatchingProteinItem(S, { name, brand, flavor }) : null),
+    [isEdit, mode, S, name, brand, flavor],
   )
 
   const applyParsed = p => {
@@ -132,17 +142,29 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
 
   const metrics = proteinMetrics({ totalGrams, servingG, proteinPerServingG, price })
 
+  const doManualMerge = () => {
+    if (!isEdit || !mergeTargetId) return
+    const target = otherInventory.find(it => it.id === mergeTargetId)
+    if (!target) return
+    useStore.getState().update(s => {
+      mergeProteinItems(s, editItem.id, mergeTargetId)
+    })
+    useUI.getState().toast(t('Merged into "{0}"', target.name || ''))
+    close()
+  }
+
   const save = () => {
     const cleanName = name.trim()
     if (!cleanName) {
       useUI.getState().toast(t('Enter a product name'))
       return
     }
-    const willMerge = !!duplicateMatch
+    const willMerge = !isEdit && !!duplicateMatch
     const count = Math.max(1, packCount || 1)
     useStore.getState().update(s => {
       if (mode === 'inventory') {
         saveProteinItem(s, {
+          ...(isEdit ? { id: editItem.id, mergeDuplicate: false } : {}),
           name: cleanName,
           brand: brand.trim() || undefined,
           flavor: flavor.trim() || undefined,
@@ -156,9 +178,9 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           carbsPerServingG,
           fatPerServingG,
           price,
-          purchasedDate: todayISO(),
+          purchasedDate: editItem?.purchasedDate || todayISO(),
         })
-        if (alsoCompare && price > 0) {
+        if (!isEdit && alsoCompare && price > 0) {
           saveCompareItem(s, {
             name: cleanName,
             brand: brand.trim() || undefined,
@@ -189,7 +211,9 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
         })
       }
     })
-    if (mode === 'inventory' && willMerge) {
+    if (isEdit) {
+      useUI.getState().toast(t('Saved'))
+    } else if (mode === 'inventory' && willMerge) {
       useUI.getState().toast(t('Added {0} tub(s) to existing "{1}" stock', String(count), duplicateMatch.name))
     } else {
       useUI.getState().toast(mode === 'inventory' ? t('Added to protein stock') : t('Added to cost comparison'))
@@ -199,7 +223,7 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
 
   return (
     <>
-      <h3>{mode === 'inventory' ? t('Add protein stock') : t('Add protein to compare')}</h3>
+      <h3>{isEdit ? t('Edit protein stock') : mode === 'inventory' ? t('Add protein stock') : t('Add protein to compare')}</h3>
 
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFilePick} />
       <div className="nut-upload-box">
@@ -363,11 +387,35 @@ export function ProteinFormSheet({ mode = 'inventory', close }) {
           </div>
         )}
 
-        {mode === 'inventory' && (
+        {!isEdit && mode === 'inventory' && (
           <label className="row between" style={{ padding: '4px 0' }}>
             <span className="small">{t('Also add to cost comparison tab')}</span>
             <Switch checked={alsoCompare} onChange={setAlsoCompare} aria-label={t('Also add to cost comparison tab')} />
           </label>
+        )}
+
+        {isEdit && otherInventory.length > 0 && (
+          <div className="nut-upload-box" style={{ marginTop: 4, marginBottom: 0 }}>
+            <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>{t('Merge into existing item')}</div>
+            <div className="row" style={{ gap: 6 }}>
+              <select
+                className="nut-select"
+                value={mergeTargetId}
+                onChange={e => setMergeTargetId(e.target.value)}
+                style={{ flex: 1, minWidth: 0 }}
+              >
+                <option value="">{t('Select target product')}</option>
+                {otherInventory.map(it => (
+                  <option key={it.id} value={it.id}>
+                    {it.name}{it.brand ? ` (${it.brand})` : ''}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" variant="tinted" disabled={!mergeTargetId} onClick={doManualMerge}>
+                {t('Merge')}
+              </Button>
+            </div>
+          </div>
         )}
       </div>
 

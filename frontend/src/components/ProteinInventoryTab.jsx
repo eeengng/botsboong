@@ -58,9 +58,16 @@ export function ProteinInventoryTab({ iso }) {
   const items = proteinInventoryOf(S)
   const today = todayISO()
   const summary = proteinStockSummary(S, today)
+  const [collapsed, setCollapsed] = useState({})
+
+  const toggleSec = key => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
 
   const openAdd = () => {
     useUI.getState().openSheet(close => <ProteinFormSheet mode="inventory" close={close} />)
+  }
+
+  const openEdit = item => {
+    useUI.getState().openSheet(close => <ProteinFormSheet mode="inventory" editItem={item} close={close} />)
   }
 
   const mergeDuplicates = () => {
@@ -139,13 +146,18 @@ export function ProteinInventoryTab({ iso }) {
           <Button variant="primary" icon="camera" onClick={openAdd}>{t('Add protein stock')}</Button>
         </div>
       ) : (
-        grouped.map(sec => (
+        grouped.map(sec => {
+          const isClosed = !!collapsed[sec.key]
+          return (
           <div key={sec.key}>
-            <div className="nut-sec-head">
-              <span>{t(sec.label)} ({sec.list.length})</span>
+            <button type="button" className="nut-sec-head" onClick={() => toggleSec(sec.key)} aria-expanded={!isClosed}>
+              <span className="row" style={{ gap: 4 }}>
+                <Icon name={isClosed ? 'chevronRight' : 'chevronDown'} size={14} />
+                <span>{t(sec.label)} ({sec.list.length})</span>
+              </span>
               <span>{sec.weightG.toLocaleString('ko-KR')}g</span>
-            </div>
-            {sec.list.map(item => {
+            </button>
+            {!isClosed && sec.list.map(item => {
               const est = estimateProteinStock(S, item, today)
               const met = proteinMetrics(item)
               return (
@@ -217,6 +229,14 @@ export function ProteinInventoryTab({ iso }) {
                     <button
                       type="button"
                       className="iconbtn"
+                      aria-label={t('Edit')}
+                      onClick={() => openEdit(item)}
+                    >
+                      <Icon name="pencil" />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn"
                       aria-label={t('Delete')}
                       onClick={() => useStore.getState().update(s => deleteProteinItem(s, item.id))}
                     >
@@ -227,7 +247,8 @@ export function ProteinInventoryTab({ iso }) {
               )
             })}
           </div>
-        ))
+          )
+        })
       )}
     </>
   )

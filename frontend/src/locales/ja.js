@@ -6316,5 +6316,9 @@ export default {
   "Added to favorites": "Added to favorites",
   "Favorites": "Favorites",
   "Removed from favorites": "Removed from favorites",
-  "Upload nutrition label photo": "Upload nutrition label photo"
+  "Upload nutrition label photo": "Upload nutrition label photo",
+  "Edit protein stock": "Edit protein stock",
+  "Merge into existing item": "Merge into existing item",
+  "Merged into \"{0}\"": "Merged into \"{0}\"",
+  "Select target product": "Select target product"
 }

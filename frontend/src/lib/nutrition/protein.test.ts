@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   calibrateProteinRemaining, consolidateDuplicateProteins, deleteCompareItem, deleteProteinItem,
-  detectProteinType, estimateProteinStock, parseProteinImage, parseProteinText,
+  detectProteinType, estimateProteinStock, mergeProteinItems, parseProteinImage, parseProteinText,
   promoteCompareToInventory, proteinCompareOf, proteinIdentityKey, proteinInventoryOf,
   proteinMetrics, proteinStockSummary, proteinToFoodItem, saveCompareItem, saveProteinItem,
 } from './protein.ts'
@@ -181,6 +181,21 @@ describe('protein stock estimation linked with nutritionDays', () => {
     saveCompareItem(s, { name: '피플스 프로틴 초콜릿 풍미', totalGrams: 1400, servingG: 35, proteinPerServingG: 24.2, price: 30000, purchasedDate: '2026-12-26' }, 5000)
     saveCompareItem(s, { name: '피플스 프로틴 초콜릿 풍미', totalGrams: 1400, servingG: 35, proteinPerServingG: 24.2, price: 47630, purchasedDate: '2026-12-27' }, 6000)
     expect(proteinCompareOf(s)).toHaveLength(2)
+
+    // Brand embedded in product name matches even when brand field is omitted
+    expect(proteinIdentityKey({ brand: '베네틴', name: '베네틴 플랜트 프로틴 쉐이크 아이솔레이트 곡물맛' }))
+      .toBe(proteinIdentityKey({ brand: '', name: '베네틴 플랜트 프로틴 쉐이크 아이솔레이트 곡물맛' }))
+
+    // Manual merge combines packs/grams and re-links logged shakes
+    const ms: Partial<State> = {}
+    const a = saveProteinItem(ms, { name: 'A 프로틴', packGrams: 1000, packCount: 1, servingG: 30, proteinPerServingG: 24, purchasedDate: '2026-12-25', purchasedAt: 100 }, 100)!
+    const b = saveProteinItem(ms, { name: 'B 프로틴', packGrams: 1000, packCount: 2, servingG: 30, proteinPerServingG: 24, purchasedDate: '2026-12-26', purchasedAt: 200 }, 200)!
+    addMealEntry(ms, '2026-12-26', 'snack', proteinToFoodItem(b)!, 60, 300)
+    const combined = mergeProteinItems(ms, b.id, a.id, 400)!
+    expect(combined.packCount).toBe(3)
+    expect(combined.totalGrams).toBe(3000)
+    expect(proteinInventoryOf(ms)).toHaveLength(1)
+    expect(estimateProteinStock(ms, combined, '2026-12-26').consumedGrams).toBe(60)
   })
 })
 

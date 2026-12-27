@@ -1,6 +1,7 @@
 // Protein Cost Comparison ("단성비": cost per 20g protein) tab inside /nutrition.
 // Ranks supplements by price per 20g of pure protein, lets users upload price/nutrition screenshots,
 // and promotes a chosen winner into active Protein Stock in one tap.
+import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
@@ -29,6 +30,8 @@ const GRADE_META = {
 export function ProteinCompareTab() {
   const S = useStore(st => st.S)
   const ranked = proteinCompareOf(S)
+  const [collapsed, setCollapsed] = useState({})
+  const toggleSec = key => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
 
   const openAdd = () => {
     useUI.getState().openSheet(close => <ProteinFormSheet mode="compare" close={close} />)
@@ -68,12 +71,17 @@ export function ProteinCompareTab() {
           <Button variant="primary" icon="camera" onClick={openAdd}>{t('Add protein to compare')}</Button>
         </div>
       ) : (
-        grouped.map(sec => (
+        grouped.map(sec => {
+          const isClosed = !!collapsed[sec.key]
+          return (
           <div key={sec.key}>
-            <div className="nut-sec-head">
-              <span>{t(sec.label)} ({sec.list.length})</span>
-            </div>
-            {sec.list.map((item, idx) => {
+            <button type="button" className="nut-sec-head" onClick={() => toggleSec(sec.key)} aria-expanded={!isClosed}>
+              <span className="row" style={{ gap: 4 }}>
+                <Icon name={isClosed ? 'chevronRight' : 'chevronDown'} size={14} />
+                <span>{t(sec.label)} ({sec.list.length})</span>
+              </span>
+            </button>
+            {!isClosed && sec.list.map((item, idx) => {
               const m = item.metrics
               const grade = m.grade ? GRADE_META[m.grade] : null
               return (
@@ -146,7 +154,8 @@ export function ProteinCompareTab() {
               )
             })}
           </div>
-        ))
+          )
+        })
       )}
     </>
   )

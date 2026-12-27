@@ -332,10 +332,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 6px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 6px 4px;
   margin-top: 4px;
+  font-family: inherit;
   font-size: var(--fs-caption);
   font-weight: 700;
   color: var(--label-2);
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.nut-select {
+  border-radius: 10px;
+  border: 1px solid var(--sep);
+  background: var(--surface-1, var(--surface-2));
+  color: var(--label);
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: var(--fs-footnote);
 }

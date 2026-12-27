@@ -275,7 +275,7 @@ export function proteinStockSummary(
  * - Strips parenthetical brand aliases like "메이지 (Meiji)" -> "메이지"
  * - Strips weight/pack suffixes ("700g, 2개", "2.5kg")
  * - Strips flavor suffix words ("맛", "풍미", "향", "flavor")
- * - Avoids duplicating `flavor` when `name` already contains it
+ * - Avoids duplicating `brand` or `flavor` when `name` already contains them
  */
 export function proteinIdentityKey(item: { name?: string; brand?: string; flavor?: string }): string {
   const cleanBrand = (v?: string) => String(v || '')
@@ -292,9 +292,64 @@ export function proteinIdentityKey(item: { name?: string; brand?: string; flavor
   const b = cleanBrand(item.brand)
   const n = cleanCore(item.name)
   const f = cleanCore(item.flavor)
-  const parts = [b, n]
+  const parts: string[] = []
+  if (b && !n.includes(b)) parts.push(b)
+  if (n) parts.push(n)
   if (f && !n.includes(f)) parts.push(f)
   return parts.filter(Boolean).join('|')
+}
+
+/**
+ * Manually merges `sourceId` into `targetId`, folding pack count, total weight, manual adjustment,
+ * and reassigning linked diary entries (`protein:<sourceId>` -> `protein:<targetId>`).
+ */
+export function mergeProteinItems(
+  s: Partial<State>,
+  sourceId: string,
+  targetId: string,
+  now: number = Date.now(),
+): ProteinInventoryItem | null {
+  if (!isMap(s.proteinInventory) || !sourceId || !targetId || sourceId === targetId) return null
+  const src = s.proteinInventory[sourceId]
+  const dst = s.proteinInventory[targetId]
+  if (!src?.name || !dst?.name) return null
+
+  const srcPacks = Math.max(1, Math.round(Number(src.packCount) || 1))
+  const dstPacks = Math.max(1, Math.round(Number(dst.packCount) || 1))
+  const dstPackG = Math.max(1, Math.round(Number(dst.packGrams) || (Number(dst.totalGrams) || 1000) / dstPacks))
+  const srcTotalG = Math.max(1, Math.round(Number(src.totalGrams) || (Number(src.packGrams) || dstPackG) * srcPacks))
+  const dstTotalG = Math.max(1, Math.round(Number(dst.totalGrams) || dstPackG * dstPacks))
+  const manualAdjustG = (Number(dst.manualAdjustG) || 0) + (Number(src.manualAdjustG) || 0)
+
+  const merged: ProteinInventoryItem = {
+    ...dst,
+    packGrams: dstPackG,
+    packCount: dstPacks + srcPacks,
+    totalGrams: dstTotalG + srcTotalG,
+    ...(manualAdjustG !== 0 ? { manualAdjustG: Math.round(manualAdjustG) } : {}),
+    _ts: now,
+  }
+  s.proteinInventory[targetId] = merged
+  s.proteinInventory[sourceId] = { id: sourceId, _ts: now }
+
+  // Re-link any logged diet entries from sourceId to targetId so consumed grams stay accurate.
+  if (isMap(s.nutritionDays)) {
+    const oldFoodId = PROTEIN_FOOD_PREFIX + sourceId
+    const newFoodId = PROTEIN_FOOD_PREFIX + targetId
+    for (const [iso, day] of Object.entries(s.nutritionDays)) {
+      if (!day || !Array.isArray(day.entries)) continue
+      let touched = false
+      const nextEntries = day.entries.map(e => {
+        if (e && e.foodId === oldFoodId) {
+          touched = true
+          return { ...e, foodId: newFoodId }
+        }
+        return e
+      })
+      if (touched) s.nutritionDays[iso] = { ...day, entries: nextEntries, _ts: now }
+    }
+  }
+  return merged
 }
 
 /** Merges any existing duplicate inventory items sharing the same `proteinIdentityKey` into one card each. */
@@ -396,6 +451,7 @@ export function saveProteinItem(
   }
 
   const id = input.id || 'p_' + uid()
+  const prev = input.id ? s.proteinInventory[input.id] : undefined
   const item: ProteinInventoryItem = {
     id,
     name,
@@ -411,10 +467,12 @@ export function saveProteinItem(
     ...(Number(input.carbsPerServingG) >= 0 && input.carbsPerServingG != null ? { carbsPerServingG: Math.round(Number(input.carbsPerServingG) * 10) / 10 } : {}),
     ...(Number(input.fatPerServingG) >= 0 && input.fatPerServingG != null ? { fatPerServingG: Math.round(Number(input.fatPerServingG) * 10) / 10 } : {}),
     ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
-    currency: input.currency || 'KRW',
-    purchasedDate: ISO.test(String(input.purchasedDate || '')) ? input.purchasedDate : todayISO(),
-    purchasedAt: Number(input.purchasedAt) > 0 ? Number(input.purchasedAt) : now,
-    ...(Number.isFinite(Number(input.manualAdjustG)) && Number(input.manualAdjustG) !== 0 ? { manualAdjustG: Math.round(Number(input.manualAdjustG)) } : {}),
+    currency: input.currency || prev?.currency || 'KRW',
+    purchasedDate: ISO.test(String(input.purchasedDate || '')) ? input.purchasedDate : (prev?.purchasedDate || todayISO()),
+    purchasedAt: Number(input.purchasedAt) > 0 ? Number(input.purchasedAt) : (prev?.purchasedAt || now),
+    ...(Number.isFinite(Number(input.manualAdjustG ?? prev?.manualAdjustG)) && Number(input.manualAdjustG ?? prev?.manualAdjustG) !== 0
+      ? { manualAdjustG: Math.round(Number(input.manualAdjustG ?? prev?.manualAdjustG)) }
+      : {}),
     ...(input.archived ? { archived: true } : {}),
     _ts: now,
   }

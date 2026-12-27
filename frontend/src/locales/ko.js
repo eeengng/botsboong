@@ -6384,5 +6384,9 @@ export default {
   "Added to favorites": "즐겨찾기에 추가했어요",
   "Favorites": "즐겨찾기",
   "Removed from favorites": "즐겨찾기에서 해제했어요",
-  "Upload nutrition label photo": "영양성분 사진 업로드"
+  "Upload nutrition label photo": "영양성분 사진 업로드",
+  "Edit protein stock": "프로틴 재고 수정",
+  "Merge into existing item": "기존 항목에 수동 병합",
+  "Merged into \"{0}\"": "\"{0}\" 항목에 병합했어요",
+  "Select target product": "병합할 기존 제품 선택"
 }
