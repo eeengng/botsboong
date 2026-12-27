@@ -159,9 +159,9 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
       AMT_NUM1: '153',
       AMT_NUM3: '3.2',
       AMT_NUM4: '1.1',
-      AMT_NUM7: '32.6',
-      AMT_NUM8: '0.4',
-      AMT_NUM9: '2.1',
+      AMT_NUM6: '32.6',
+      AMT_NUM7: '0.4',
+      AMT_NUM8: '2.1',
       AMT_NUM13: '5',
     })
     expect(v2).toEqual({
@@ -221,24 +221,28 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
       throw new Error('unexpected')
     }) as unknown as typeof fetch
     const res = await searchFoods('닭가슴살', { fetchFn: fetchSearch })
-    expect(res.items).toHaveLength(1)
+    expect(res.items.length).toBeGreaterThanOrEqual(1)
+    expect(res.items.some(i => i.name === '닭가슴살 구이')).toBe(true)
     expect(res.sources.kr).toBe('ok')
 
-    // Standalone device-local MFDS key (no backend server required)
+    // Standalone device-local MFDS key (no backend server required, v03 schema)
     const directMfdsFetch = vi.fn(async (url: string | URL | Request) => {
       const s = String(url)
       if (s.includes('/api/nutrition/search')) throw new Error('offline')
-      if (s.includes('apis.data.go.kr')) {
+      if (s.includes('FoodNtrCpntDbInfo03')) {
         return new Response(JSON.stringify({
-          body: { items: [{ FOOD_CD: 'K1', FOOD_NM_KR: '훈제 닭가슴살', SERVING_SIZE: '100g', AMT_NUM1: '120', AMT_NUM3: '25', AMT_NUM4: '1.5', AMT_NUM7: '1' }] },
+          header: { resultCode: '00', resultMsg: 'NORMAL SERVICE.' },
+          body: { items: [{ FOOD_CD: 'K1', FOOD_NM_KR: '샌드위치_닭가슴살', SERVING_SIZE: '100g', AMT_NUM1: '240', AMT_NUM3: '12.18', AMT_NUM4: '11.92', AMT_NUM6: '20.96', AMT_NUM7: '3.09', AMT_NUM8: '2.40' }] },
         }), { status: 200 })
       }
       return new Response(JSON.stringify({ products: [] }), { status: 200 })
     }) as unknown as typeof fetch
     const direct = await searchFoods('닭가슴살', { source: 'kr', mfdsApiKey: 'test-key-123', fetchFn: directMfdsFetch })
     expect(direct.sources.kr).toBe('ok')
-    expect(direct.items[0]?.name).toBe('훈제 닭가슴살')
-    expect(direct.items[0]?.per100g?.protein).toBe(25)
+    const foundMfds = direct.items.find(i => i.id === 'kr:K1')
+    expect(foundMfds?.name).toBe('샌드위치 닭가슴살')
+    expect(foundMfds?.per100g?.protein).toBe(12.2)
+    expect(foundMfds?.per100g?.carbs).toBe(21)
 
     // Favorite food toggle (0ms local storage in S.customFoods)
     const favState: Partial<State> = {}

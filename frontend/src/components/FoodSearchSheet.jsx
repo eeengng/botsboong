@@ -25,6 +25,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [source, setSource] = useState('all')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
+  const reqIdRef = useRef(0)
   const [scanning, setScanning] = useState(false)
   const [mfdsOpen, setMfdsOpen] = useState(false)
   const [hasMfdsKey, setHasMfdsKey] = useState(false)
@@ -152,16 +153,17 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
     }
   }
 
-  const runSearch = async e => {
+  const runSearch = async (e, { noCache = false } = {}) => {
     e?.preventDefault()
     const q = query.trim()
     if (!q) return
+    const rid = ++reqIdRef.current
     setLoading(true)
     try {
-      const res = await searchFoods(q, { source })
-      setResult(res)
+      const res = await searchFoods(q, { source, noCache })
+      if (rid === reqIdRef.current) setResult(res)
     } finally {
-      setLoading(false)
+      if (rid === reqIdRef.current) setLoading(false)
     }
   }
 
@@ -406,6 +408,19 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
             </div>
           )}
 
+          {(result?.sources.kr === 'error' || result?.sources.off === 'error') && !loading && (
+            <div className="row between small" style={{ marginBottom: 8, gap: 6, color: 'var(--orange)' }}>
+              <span>
+                {result.sources.kr === 'error'
+                  ? `MFDS: ${result.sources.krError || 'error'}`
+                  : `OFF: ${result.sources.offError || 'error'}`}
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => runSearch(null, { noCache: true })}>
+                {t('Retry')}
+              </Button>
+            </div>
+          )}
+
           {loading ? (
             <div className="small muted" style={{ padding: '16px 0', textAlign: 'center' }}>{t('Searching...')}</div>
           ) : result ? (
@@ -418,7 +433,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                       <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
                         <div className="nut-entry-name">
                           <span className={'nut-src-badge ' + (item.source || '')}>
-                            {item.source === 'kr' ? 'MFDS' : 'OFF'}
+                            {item.id?.startsWith('kr-core:') ? 'KR' : item.source === 'kr' ? 'MFDS' : 'OFF'}
                           </span>
                           {item.name}
                         </div>

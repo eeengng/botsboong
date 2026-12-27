@@ -22,8 +22,8 @@ test('extractMfdsRows & normalizeMfdsItem handle FoodNtrCpntDbInfo02 and legacy 
           AMT_NUM1: '130',
           AMT_NUM3: '27.5',
           AMT_NUM4: '1.8',
-          AMT_NUM7: '1.0',
-          AMT_NUM8: '0.2',
+          AMT_NUM6: '1.0',
+          AMT_NUM7: '0.2',
           AMT_NUM13: '420'
         }
       ]

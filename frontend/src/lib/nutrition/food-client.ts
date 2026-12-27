@@ -7,11 +7,17 @@ import { cleanMacros } from './macros.ts'
 import { secureGet, secureRemove, secureSet } from '../coach-secrets.js'
 import { nativeFetch } from '../capacitor-fetch.js'
 import { fileToCompactBase64, getVisionApiKey } from './protein.ts'
+import { searchKoreanCoreFoods } from './kr-core-foods.ts'
 
-const MFDS_URL = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02'
+const MFDS_ENDPOINTS = [
+  'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03',
+  'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02',
+]
 const MFDS_KEY_STORAGE = 'nutrition_mfds_api_key'
 const MFDS_KEY_FALLBACK = 'og_nutrition_mfds_key'
 const HANGUL_RE = /[가-힣]/
+const SEARCH_CACHE = new Map<string, { exp: number; val: FoodSearchResult }>()
+const CACHE_TTL_MS = 5 * 60 * 1000
 
 /** Reads the device-local Korean MFDS API key (Keystore/Keychain on mobile, localStorage on web). */
 export async function getMfdsApiKey(): Promise<string | null> {
@@ -65,7 +71,12 @@ export type SearchSource = 'all' | 'kr' | 'off'
 
 export interface FoodSearchResult {
   items: FoodItem[]
-  sources: { kr?: 'ok' | 'unconfigured' | 'error'; off?: 'ok' | 'error' }
+  sources: {
+    kr?: 'ok' | 'unconfigured' | 'error'
+    off?: 'ok' | 'error'
+    krError?: string
+    offError?: string
+  }
 }
 
 const num = (v: unknown): number => {
@@ -89,13 +100,14 @@ export function parseServingGrams(raw: unknown, fallback: number = 100): number 
  */
 export function normalizeMfdsItem(raw: Record<string, unknown>): FoodItem | null {
   if (!raw || typeof raw !== 'object') return null
-  const name = String(raw.FOOD_NM_KR || raw.DESC_KOR || '').trim()
+  const name = String(raw.FOOD_NM_KR || raw.DESC_KOR || '').replace(/_/g, ' ').trim()
   if (!name) return null
   const code = String(raw.FOOD_CD || raw.NUM || name).trim()
   const brand = String(raw.MAKER_NM || raw.ANIMAL_PLANT || raw.CMPNY_NM || '').trim()
   const servingG = parseServingGrams(raw.SERVING_SIZE ?? raw.Z10500 ?? raw.SERVING_WT, 100)
 
-  // FoodNtrCpntDbInfo02 reports values per 100g (or per SERVING_SIZE in legacy I2790).
+  // FoodNtrCpntDbInfo03/02 reports values per 100g:
+  // AMT_NUM1=kcal, AMT_NUM3=protein, AMT_NUM4=fat, AMT_NUM6=carbs, AMT_NUM7=sugar, AMT_NUM8=fiber, AMT_NUM13=sodium
   const isV2 = 'AMT_NUM1' in raw || 'FOOD_NM_KR' in raw
   const basisG = isV2 ? parseServingGrams(raw.SERVING_SIZE, 100) : servingG
   const factor = basisG > 0 && basisG !== 100 && !isV2 ? 100 / basisG : 1
@@ -105,10 +117,10 @@ export function normalizeMfdsItem(raw: Record<string, unknown>): FoodItem | null
         kcal: num(raw.AMT_NUM1) * factor,
         protein: num(raw.AMT_NUM3) * factor,
         fat: num(raw.AMT_NUM4) * factor,
-        carbs: num(raw.AMT_NUM7 ?? raw.AMT_NUM6) * factor,
-        sugar: raw.AMT_NUM8 != null ? num(raw.AMT_NUM8) * factor : undefined,
-        fiber: raw.AMT_NUM9 != null ? num(raw.AMT_NUM9) * factor : undefined,
-        sodium: raw.AMT_NUM13 != null ? num(raw.AMT_NUM13) * factor : undefined,
+        carbs: num(raw.AMT_NUM6 ?? raw.AMT_NUM7) * factor,
+        sugar: raw.AMT_NUM7 != null && raw.AMT_NUM7 !== '' ? num(raw.AMT_NUM7) * factor : undefined,
+        fiber: raw.AMT_NUM8 != null && raw.AMT_NUM8 !== '' ? num(raw.AMT_NUM8) * factor : undefined,
+        sodium: raw.AMT_NUM13 != null && raw.AMT_NUM13 !== '' ? num(raw.AMT_NUM13) * factor : undefined,
       })
     : cleanMacros({
         kcal: num(raw.NUTR_CONT1) * factor,
@@ -162,10 +174,30 @@ export function normalizeOffProduct(raw: Record<string, unknown>): FoodItem | nu
 
 const OFF_FIELDS = 'code,product_name,product_name_ko,brands,serving_size,serving_quantity,nutriments'
 
+async function fetchWithRetry(
+  fetchFn: typeof fetch,
+  url: string,
+  init: RequestInit,
+  retries: number = 1,
+): Promise<Response> {
+  let lastErr: unknown
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const r = await fetchFn(url, init)
+      if (r.ok || (r.status < 500 && r.status !== 429) || attempt === retries) return r
+      lastErr = new Error('http-' + r.status)
+    } catch (e) {
+      lastErr = e
+      if (attempt === retries) throw e
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('fetch-failed')
+}
+
 async function searchOffDirect(query: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
   const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=20&fields=${OFF_FIELDS}`
-  const r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(10000) })
-  if (!r.ok) throw new Error('off-status-' + r.status)
+  const r = await fetchWithRetry(fetchFn, url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(12000) }, 1)
+  if (!r.ok) throw new Error('HTTP ' + r.status)
   const body = (await r.json()) as { products?: Record<string, unknown>[] }
   return (Array.isArray(body?.products) ? body.products : [])
     .map(normalizeOffProduct)
@@ -183,25 +215,68 @@ async function lookupOffBarcodeDirect(barcode: string, fetchFn: typeof fetch): P
   return normalizeOffProduct({ code: clean, ...body.product })
 }
 
-async function searchMfdsDirect(query: string, apiKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
-  const encoded = encodeMfdsKey(apiKey)
-  if (!encoded) return []
-  const url = `${MFDS_URL}?serviceKey=${encoded}&type=json&pageNo=1&numOfRows=20&FOOD_NM_KR=${encodeURIComponent(query)}`
-  const r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(10000) })
-  if (!r.ok) throw new Error('mfds-status-' + r.status)
-  const body = await r.json()
+async function queryMfdsOnce(endpoint: string, query: string, encodedKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
+  const url = `${endpoint}?serviceKey=${encodedKey}&type=json&pageNo=1&numOfRows=20&FOOD_NM_KR=${encodeURIComponent(query)}`
+  const r = await fetchWithRetry(fetchFn, url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(12000) }, 1)
+  const text = await r.text()
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  // data.go.kr returns XML (<OpenAPI_ServiceResponse><returnAuthMsg>...) when key or endpoint is invalid!
+  if (text.trim().startsWith('<')) {
+    const msg = /<returnAuthMsg>([^<]+)<\/returnAuthMsg>/i.exec(text)?.[1]
+      || /<errMsg>([^<]+)<\/errMsg>/i.exec(text)?.[1]
+      || 'XML error'
+    throw new Error(msg.trim())
+  }
+  const body = JSON.parse(text) as { header?: { resultCode?: string; resultMsg?: string } }
+  if (body?.header?.resultCode && body.header.resultCode !== '00') {
+    throw new Error(body.header.resultMsg || `Code ${body.header.resultCode}`)
+  }
   return extractMfdsRows(body)
     .map(normalizeMfdsItem)
     .filter((x): x is FoodItem => x !== null)
 }
 
+async function searchMfdsDirect(query: string, apiKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
+  const encoded = encodeMfdsKey(apiKey)
+  if (!encoded) return []
+  let lastErr: Error | null = null
+  for (const endpoint of MFDS_ENDPOINTS) {
+    try {
+      let items = await queryMfdsOnce(endpoint, query, encoded, fetchFn)
+      // MFDS FOOD_NM_KR is strict about spaces/modifiers; retry with the core token if 0 results.
+      if (!items.length && query.includes(' ')) {
+        const tokens = query.split(/\s+/).filter(t => t.length >= 2).sort((a, b) => b.length - a.length)
+        if (tokens[0]) items = await queryMfdsOnce(endpoint, tokens[0], encoded, fetchFn)
+      }
+      return items
+    } catch (e) {
+      lastErr = e instanceof Error ? e : new Error('mfds-error')
+    }
+  }
+  throw lastErr || new Error('mfds-error')
+}
+
+function dedupeFoods(list: FoodItem[]): FoodItem[] {
+  const seen = new Set<string>()
+  const out: FoodItem[] = []
+  for (const item of list) {
+    const k = `${item.name || ''}|${item.brand || ''}`.toLowerCase().replace(/\s+/g, '')
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    out.push(item)
+  }
+  return out
+}
+
 /**
- * Searches foods through openGym's server proxy (`/api/nutrition/search`), or directly using
- * a device-local MFDS API key (via CapacitorHttp on mobile, zero CORS) + Open Food Facts.
+ * Searches foods across:
+ *   1. Embedded offline Korean core DB (0ms instant, no missing everyday Korean foods)
+ *   2. Korean MFDS Public Data API v03 (with automatic v02 fallback + retry)
+ *   3. Open Food Facts (with automatic retry)
  */
 export async function searchFoods(
   query: string,
-  opts: { source?: SearchSource; apiBase?: string; mfdsApiKey?: string; fetchFn?: typeof fetch } = {},
+  opts: { source?: SearchSource; apiBase?: string; mfdsApiKey?: string; fetchFn?: typeof fetch; noCache?: boolean } = {},
 ): Promise<FoodSearchResult> {
   const q = String(query || '').trim()
   if (!q) return { items: [], sources: {} }
@@ -210,6 +285,14 @@ export async function searchFoods(
   const directFetch = opts.fetchFn || (nativeFetch as unknown as typeof fetch)
   const base = String(opts.apiBase || '').replace(/\/+$/, '')
   const localMfdsKey = opts.mfdsApiKey !== undefined ? opts.mfdsApiKey.trim() : (await getMfdsApiKey())
+
+  const cacheKey = `${source}:${localMfdsKey ? 'k' : 'n'}:${q.toLowerCase()}`
+  if (!opts.noCache && !opts.fetchFn) {
+    const hit = SEARCH_CACHE.get(cacheKey)
+    if (hit && hit.exp > Date.now()) return hit.val
+  }
+
+  const coreItems = source !== 'off' ? searchKoreanCoreFoods(q, 8) : []
 
   try {
     const r = await fetchFn(
@@ -220,19 +303,24 @@ export async function searchFoods(
       const body = (await r.json()) as { items?: FoodItem[]; sources?: FoodSearchResult['sources'] }
       const srvItems = Array.isArray(body?.items) ? body.items : []
       const srvSources = body?.sources || {}
-      // If server returned MFDS or caller didn't need MFDS or no local key is set, return server response directly.
       if (source === 'off' || srvSources.kr === 'ok' || !localMfdsKey) {
-        return { items: srvItems, sources: srvSources }
+        const out = { items: dedupeFoods([...coreItems, ...srvItems]), sources: srvSources }
+        if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+        return out
       }
-      // Server had MFDS unconfigured, but device has a local MFDS key — augment with direct MFDS!
       try {
         const krItems = await searchMfdsDirect(q, localMfdsKey, directFetch)
         const merged = (HANGUL_RE.test(q) || source === 'kr')
-          ? [...krItems, ...srvItems]
-          : [...srvItems, ...krItems]
-        return { items: merged, sources: { ...srvSources, kr: 'ok' } }
-      } catch {
-        return { items: srvItems, sources: { ...srvSources, kr: 'error' } }
+          ? dedupeFoods([...coreItems, ...krItems, ...srvItems])
+          : dedupeFoods([...srvItems, ...coreItems, ...krItems])
+        const out: FoodSearchResult = { items: merged, sources: { ...srvSources, kr: 'ok' } }
+        if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+        return out
+      } catch (e) {
+        return {
+          items: dedupeFoods([...coreItems, ...srvItems]),
+          sources: { ...srvSources, kr: 'error', krError: e instanceof Error ? e.message : 'error' },
+        }
       }
     }
   } catch {
@@ -245,26 +333,36 @@ export async function searchFoods(
     wantKr
       ? (localMfdsKey
           ? searchMfdsDirect(q, localMfdsKey, directFetch)
-              .then(items => ({ status: 'ok' as const, items }))
-              .catch(() => ({ status: 'error' as const, items: [] as FoodItem[] }))
-          : Promise.resolve({ status: 'unconfigured' as const, items: [] as FoodItem[] }))
+              .then(items => ({ status: 'ok' as const, items, err: '' }))
+              .catch(e => ({ status: 'error' as const, items: [] as FoodItem[], err: e instanceof Error ? e.message : 'error' }))
+          : Promise.resolve({ status: 'unconfigured' as const, items: [] as FoodItem[], err: '' }))
       : Promise.resolve(null),
     wantOff
       ? searchOffDirect(q, directFetch)
-          .then(items => ({ status: 'ok' as const, items }))
-          .catch(() => ({ status: 'error' as const, items: [] as FoodItem[] }))
+          .then(items => ({ status: 'ok' as const, items, err: '' }))
+          .catch(e => ({ status: 'error' as const, items: [] as FoodItem[], err: e instanceof Error ? e.message : 'error' }))
       : Promise.resolve(null),
   ])
 
   const sources: FoodSearchResult['sources'] = {}
-  if (krRes) sources.kr = krRes.status
-  if (offRes) sources.off = offRes.status
+  if (krRes) {
+    sources.kr = krRes.status
+    if (krRes.err) sources.krError = krRes.err
+  }
+  if (offRes) {
+    sources.off = offRes.status
+    if (offRes.err) sources.offError = offRes.err
+  }
   const krItems = krRes ? krRes.items : []
   const offItems = offRes ? offRes.items : []
   const items = (HANGUL_RE.test(q) || source === 'kr')
-    ? [...krItems, ...offItems]
-    : [...offItems, ...krItems]
-  return { items, sources }
+    ? dedupeFoods([...coreItems, ...krItems, ...offItems])
+    : dedupeFoods([...offItems, ...coreItems, ...krItems])
+  const out: FoodSearchResult = { items, sources }
+  if (!opts.fetchFn && items.length && sources.kr !== 'error' && sources.off !== 'error') {
+    SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+  }
+  return out
 }
 
 /**

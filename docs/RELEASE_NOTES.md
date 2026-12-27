@@ -4,7 +4,18 @@
 
 ---
 
-## [v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) — Android APK 업데이트 호환성 패치 (고정 서명 키 & 버전 코드 자동 증가) (최신)
+## [v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) — 식약처 MFDS v03 수정 · 내장 한국 식품 DB · 검색 자동 재시도/캐시 (최신)
+* **식약처 MFDS v03(`FoodNtrCpntDbInfo03`) 지원 & 영양성분 필드 교정:**
+  * 최신 공공데이터포털 엔드포인트 `FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03`를 우선 호출하고 구버전 키는 `02`로 자동 폴백합니다.
+  * 실제 v03 응답 기준으로 `AMT_NUM6`(탄수화물), `AMT_NUM7`(당류), `AMT_NUM8`(식이섬유) 매핑을 정확히 교정했습니다.
+* **내장 한국 핵심 식품 오프라인 DB(65종):**
+  * 닭가슴살·계란·현미밥·고구마·그릭요거트·삼겹살·두부·김치찌개 등 핵심 한국 식단 65종을 내장해 API 키나 네트워크 없이 0ms 즉시 검색(띄어쓰기 무시·동의어 지원)됩니다.
+* **검색 안정성 개선:**
+  * 일시적 타임아웃/5xx 시 자동 1회 재시도, 5분 인메모리 캐시, 요청 순서 가드, MFDS 다단어 핵심어 폴백, 오류 원인 표시 및 `다시 시도` 버튼을 추가했습니다.
+
+---
+
+## [v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) — Android APK 업데이트 호환성 패치 (고정 서명 키 & 버전 코드 자동 증가)
 * **고정 디버그 서명 키(`botsboong-debug.p12`) 적용:**
   * 기존 GitHub Actions 러너가 매 빌드마다 새 임시 키스토어를 생성해 업데이트 시 패키지 충돌이 나던 문제를 해결했습니다.
 * **버전 코드 자동 증가(`versionCodeOverride` / `versionNameOverride`):**

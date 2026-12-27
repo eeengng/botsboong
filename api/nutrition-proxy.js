@@ -9,7 +9,7 @@
  *   OFF_BASE_URL  - override Open Food Facts host (default: https://world.openfoodfacts.org)
  */
 
-const DEFAULT_MFDS_URL = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02';
+const DEFAULT_MFDS_URL = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03';
 const DEFAULT_OFF_URL = 'https://world.openfoodfacts.org';
 const OFF_FIELDS = 'code,product_name,product_name_ko,brands,serving_size,serving_quantity,nutriments';
 const UA = 'openGym/1.4.7 (+https://opengym.ch)';
@@ -40,7 +40,7 @@ export function parseServingGrams(raw, fallback = 100) {
 /** Normalizes a Korean MFDS Food Nutrition DB row to openGym's per-100g FoodItem shape. */
 export function normalizeMfdsItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const name = String(raw.FOOD_NM_KR || raw.DESC_KOR || '').trim();
+  const name = String(raw.FOOD_NM_KR || raw.DESC_KOR || '').replace(/_/g, ' ').trim();
   if (!name) return null;
   const code = String(raw.FOOD_CD || raw.NUM || name).trim();
   const brand = String(raw.MAKER_NM || raw.ANIMAL_PLANT || raw.CMPNY_NM || '').trim();
@@ -54,9 +54,9 @@ export function normalizeMfdsItem(raw) {
         kcal: roundKcal(num(raw.AMT_NUM1) * factor),
         protein: round1(num(raw.AMT_NUM3) * factor),
         fat: round1(num(raw.AMT_NUM4) * factor),
-        carbs: round1(num(raw.AMT_NUM7 ?? raw.AMT_NUM6) * factor),
-        ...(raw.AMT_NUM8 != null && raw.AMT_NUM8 !== '' ? { sugar: round1(num(raw.AMT_NUM8) * factor) } : {}),
-        ...(raw.AMT_NUM9 != null && raw.AMT_NUM9 !== '' ? { fiber: round1(num(raw.AMT_NUM9) * factor) } : {}),
+        carbs: round1(num(raw.AMT_NUM6 ?? raw.AMT_NUM7) * factor),
+        ...(raw.AMT_NUM7 != null && raw.AMT_NUM7 !== '' ? { sugar: round1(num(raw.AMT_NUM7) * factor) } : {}),
+        ...(raw.AMT_NUM8 != null && raw.AMT_NUM8 !== '' ? { fiber: round1(num(raw.AMT_NUM8) * factor) } : {}),
         ...(raw.AMT_NUM13 != null && raw.AMT_NUM13 !== '' ? { sodium: Math.round(num(raw.AMT_NUM13) * factor) } : {})
       }
     : {

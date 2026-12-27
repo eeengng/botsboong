@@ -46,7 +46,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4)** *(최신)* | **Android APK 고정 서명 키 & 자동 증가 `versionCode` 패치** *(이번 버전부터 이후 업데이트 시 데이터 유지하며 바로 덮어쓰기 설치 가능)* | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) |
+| **[v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5)** *(최신)* | **식약처 MFDS v03(`FoodNtrCpntDbInfo03`) 지원 & 탄수화물(`AMT_NUM6`) 필드 교정** · **내장 한국 핵심 식품 65종 오프라인 DB(0ms)** · **검색 자동 재시도·캐시·오류 표시** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) |
+| **[v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4)** | **Android APK 고정 서명 키 & 자동 증가 `versionCode` 패치** *(이번 버전부터 이후 업데이트 시 데이터 유지하며 바로 덮어쓰기 설치 가능)* | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) |
 | **[v1.4.3](https://github.com/eeengng/botsboong/releases/tag/v1.4.3)** | **프로틴 중복 키 정규화 강화(브랜드 포함 제품명 대응)** · **프로틴 재고 사후 수정(✏️) & 기존 항목 수동 병합** · **유청/대두 섹션 접기·펼치기 토글** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.3) |
 | **[v1.4.2](https://github.com/eeengng/botsboong/releases/tag/v1.4.2)** | **음식 즐겨찾기(★) 0ms 즉시 로드 & 1탭 기록** · **내 음식 등록 시 영양성분표 사진 업로드 → 이름·영양성분 자동 추출(Gemini)** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.2) |
 | **[v1.4.1](https://github.com/eeengng/botsboong/releases/tag/v1.4.1)** | **앱 내 식약처(MFDS) API 키 직접 등록 (음식 검색 · 식단 설정)** · **모바일 APK 단독(서버 없이) `apis.data.go.kr` 네이티브 직접 검색 지원** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.1) |
@@ -80,8 +81,8 @@ flowchart LR
 
 PC에 별도 개발 도구를 설치하지 않아도 **GitHub Releases**에서 버전별 Android APK를 바로 내려받을 수 있습니다.
 
-1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.4.4`)을 선택합니다.
-2. 하단 **Assets**에서 **`BotsboongHelper-v1.4.4-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
+1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.4.5`)을 선택합니다.
+2. 하단 **Assets**에서 **`BotsboongHelper-v1.4.5-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
 3. 개발 중인 최신 `main` 브랜치 빌드가 필요하다면 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 의 Artifacts에서도 받을 수 있습니다.
 
 ---
