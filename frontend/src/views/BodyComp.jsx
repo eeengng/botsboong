@@ -219,20 +219,20 @@ export default function BodyComp() {
 
       {/* 2. Screenshot auto-import card (Xiaomi Home / InBody) */}
       <div className="card">
-        <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="row between" style={{ gap: 8, alignItems: 'center' }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 600 }}>{t('Auto-import from report screenshot')}</div>
-            <div className="small muted">{t('Select Xiaomi Home or InBody screenshots to extract all 5 metrics automatically.')}</div>
+            <div style={{ fontWeight: 600 }}>{t('Report screenshot')}</div>
+            <div className="small muted">{t('Xiaomi Home / InBody OCR')}</div>
           </div>
-          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
-            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPhotoPick} />
-            <Button size="sm" variant="primary" icon="camera" disabled={ocrBusy} onClick={() => fileRef.current?.click()} style={{ whiteSpace: 'nowrap' }}>
-              {ocrBusy ? t('Analyzing screenshot...') : t('Select photos')}
-            </Button>
-            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ whiteSpace: 'nowrap', ...(hasKey ? { color: 'var(--green)' } : {}) }}>
-              {hasKey ? t('Gemini OK') : t('Gemini key')}
-            </Button>
-          </div>
+          <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flexShrink: 0, whiteSpace: 'nowrap', ...(hasKey ? { color: 'var(--green)' } : {}) }}>
+            {hasKey ? t('Gemini OK') : t('Gemini key')}
+          </Button>
+        </div>
+        <div style={{ marginTop: 8 }}>
+          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPhotoPick} />
+          <Button size="sm" variant="primary" icon="camera" disabled={ocrBusy} onClick={() => fileRef.current?.click()} style={{ width: '100%' }}>
+            {ocrBusy ? t('Analyzing screenshot...') : t('Select photos')}
+          </Button>
         </div>
         {ocrNote && <div className="small muted" style={{ marginTop: 8 }}>{ocrNote}</div>}
         {keyOpen && (

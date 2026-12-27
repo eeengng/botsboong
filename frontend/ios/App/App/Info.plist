@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>openGym</string>
+	<string>Botsboong Helper</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -103,6 +103,8 @@
 	<string>Used to reach your own openGym server or AI model on your home network, when you connect one.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Used to scan your gym membership QR code, to take progress photos and photos or videos of exercises you add yourself, and to film a set so you can check your form.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to select screenshots of protein products, nutrition labels, and body composition reports for automatic OCR import.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Used to save the pictures you make in openGym, like your workout card or a progress comparison, to Photos. openGym can only add pictures, never see your library.</string>
 	<key>NSMicrophoneUsageDescription</key>

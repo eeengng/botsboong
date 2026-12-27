@@ -1,0 +1,85 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  ios-ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build mobile web bundle and sync Capacitor iOS
+        working-directory: frontend
+        run: |
+          VITE_MOBILE=1 npx vite build
+          node scripts/check-season-clock.mjs dist
+          node ../scripts/catalogue/stage-media.mjs dist
+          for i in 1 2 3; do
+            npx cap sync ios && break
+            [ "$i" = 3 ] && exit 1
+            echo "::warning::cap sync ios failed, retry $i"
+            sleep 20
+          done
+
+      - name: Archive unsigned single-app iOS IPA (SideStore/AltStore friendly)
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          VER_NAME="${GITHUB_REF_NAME#v}"
+          if [ -z "$VER_NAME" ] || [ "$VER_NAME" = "main" ]; then VER_NAME="1.4.9"; fi
+          BUILD_NUM=$((20100 + GITHUB_RUN_NUMBER))
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            MARKETING_VERSION="$VER_NAME" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tee build/archive.log | grep -E "error:|BUILD|ARCHIVE" || true
+          test -d build/App.xcarchive/Products/Applications/App.app
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build
+          TAG="${GITHUB_REF_NAME:-main}"
+          zip -qry "BotsboongHelper-${TAG}-ios-unsigned.ipa" Payload
+          ls -lh "BotsboongHelper-${TAG}-ios-unsigned.ipa"
+
+      - name: Upload Unsigned iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BotsboongHelper-ios-unsigned-ipa
+          path: frontend/ios/App/build/BotsboongHelper-*-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach Unsigned iOS IPA to GitHub Release (on v* tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          IPA="frontend/ios/App/build/BotsboongHelper-${TAG}-ios-unsigned.ipa"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+          else
+            gh release create "$TAG" "$IPA" --title "$TAG" --generate-notes
+          fi

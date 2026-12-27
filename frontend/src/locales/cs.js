@@ -6357,5 +6357,7 @@ export default {
   "Select target product": "Select target product",
   "Edit comparison item": "Edit comparison item",
   "Get API key": "Get API key",
-  "Scan nutrition label (OCR)": "Scan nutrition label (OCR)"
+  "Scan nutrition label (OCR)": "Scan nutrition label (OCR)",
+  "Report screenshot": "Report screenshot",
+  "Xiaomi Home / InBody OCR": "Xiaomi Home / InBody OCR"
 }

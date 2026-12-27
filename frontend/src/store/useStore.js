@@ -2316,6 +2316,13 @@ export const useStore = create((set, get) => {
         finishBoot({ needsMobileOnboarding: !remote && !hasData(get().S) })
         return
       }
+      // Standalone static PWA build (GitHub Pages for iOS/Web): no backend, no demo seed —
+      // boot straight into personal local-first mode with all data kept privately on this device.
+      if (import.meta.env.VITE_PWA_LOCAL === '1') {
+        get().setGuest(true)
+        finishBoot()
+        return
+      }
       // Demo build (GitHub Pages): no backend at all — seed once, stay in guest mode.
       if (DEMO) {
         if (!localStorage.getItem(DEMO_SEEDED)) {

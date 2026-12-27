@@ -6391,5 +6391,7 @@ export default {
   "Select target product": "병합할 기존 제품 선택",
   "Edit comparison item": "단성비 제품 수정",
   "Get API key": "키 발급 바로가기",
-  "Scan nutrition label (OCR)": "영양성분표 OCR 촬영"
+  "Scan nutrition label (OCR)": "영양성분표 OCR 촬영",
+  "Report screenshot": "리포트 사진 등록",
+  "Xiaomi Home / InBody OCR": "샤오미 홈 · 인바디 자동 입력"
 }

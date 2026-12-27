@@ -298,10 +298,11 @@ export async function searchFoods(
   }
 
   const coreItems = source !== 'off' ? searchKoreanCoreFoods(q, 8) : []
+  const isStaticPwa = Boolean((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_PWA_LOCAL === '1')
   const isNative = typeof window !== 'undefined' && Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.())
 
-  // Skip relative /api proxy on standalone native mobile apps (no backend server at capacitor://localhost).
-  if (base || !isNative) {
+  // Skip relative /api proxy on standalone native mobile apps or static PWA builds (no backend server).
+  if (base || (!isNative && !isStaticPwa)) {
     try {
       const r = await fetchFn(
         `${base}/api/nutrition/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`,
