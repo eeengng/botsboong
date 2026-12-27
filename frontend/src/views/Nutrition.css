@@ -228,11 +228,26 @@
 }
 .nut-action-bar {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nut-action-row {
+  display: flex;
   align-items: center;
   gap: 6px;
 }
-.nut-action-bar > * {
+.nut-action-bar .btn {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.nut-action-bar .btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.nut-field .field {
+  box-sizing: border-box;
 }
 .nut-tag-nowrap {
   white-space: nowrap;

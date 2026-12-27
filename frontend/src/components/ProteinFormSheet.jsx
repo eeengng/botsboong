@@ -229,19 +229,21 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFilePick} />
       <div className="nut-upload-box">
         <div className="nut-action-bar">
-          <Button size="sm" variant="tinted" icon="camera" onClick={() => fileRef.current?.click()} disabled={parsing} style={{ flex: 1, minWidth: 0 }}>
+          <Button size="sm" variant="tinted" icon="camera" onClick={() => fileRef.current?.click()} disabled={parsing} style={{ width: '100%' }}>
             {parsing
               ? t('Analyzing screenshot...')
               : photos.length > 0
                 ? t('Add more screenshots ({0})', String(photos.length))
                 : t('Upload screenshots (price + nutrition)')}
           </Button>
-          <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={hasKey ? { color: 'var(--green)' } : undefined}>
-            {hasKey ? t('Gemini OK') : t('Gemini key')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setPasteOpen(o => !o)}>
-            {t('Paste text')}
-          </Button>
+          <div className="nut-action-row">
+            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flex: 1, ...(hasKey ? { color: 'var(--green)' } : {}) }}>
+              {hasKey ? t('Gemini OK') : t('Gemini key')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setPasteOpen(o => !o)} style={{ flex: 1 }}>
+              {t('Paste text')}
+            </Button>
+          </div>
         </div>
 
         {photos.length > 0 && (
@@ -348,7 +350,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
           ) : (
             <label className="nut-field">
               <span>{t('Price (KRW)')}</span>
-              <NumberField decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+              <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
             </label>
           )}
         </div>
@@ -356,22 +358,22 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
         <div className="nut-grid2">
           <label className="nut-field">
             <span>{t('Weight per tub (g)')}</span>
-            <NumberField decimal={false} value={packGrams} onChange={v => setPackGrams(v || 0)} />
+            <NumberField className="field" decimal={false} value={packGrams} onChange={v => setPackGrams(v || 0)} />
           </label>
           <label className="nut-field">
             <span>{t('Tubs / packs')}</span>
-            <NumberField decimal={false} value={packCount} onChange={v => setPackCount(Math.max(1, v || 1))} />
+            <NumberField className="field" decimal={false} value={packCount} onChange={v => setPackCount(Math.max(1, v || 1))} />
           </label>
         </div>
 
         <div className="nut-grid2">
           <label className="nut-field">
             <span>{t('Serving size (g)')}</span>
-            <NumberField decimal value={servingG} onChange={v => setServingG(v || 0)} />
+            <NumberField className="field" decimal value={servingG} onChange={v => setServingG(v || 0)} />
           </label>
           <label className="nut-field">
             <span>{t('Protein per scoop (g)')}</span>
-            <NumberField decimal value={proteinPerServingG} onChange={v => setProteinPerServingG(v || 0)} />
+            <NumberField className="field" decimal value={proteinPerServingG} onChange={v => setProteinPerServingG(v || 0)} />
           </label>
         </div>
 
@@ -379,11 +381,11 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
           <div className="nut-grid2">
             <label className="nut-field">
               <span>{t('Price (KRW)')}</span>
-              <NumberField decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+              <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
             </label>
             <label className="nut-field">
               <span>{t('Calories per scoop')}</span>
-              <NumberField decimal={false} value={kcalPerServing} onChange={v => setKcalPerServing(v || 0)} />
+              <NumberField className="field" decimal={false} value={kcalPerServing} onChange={v => setKcalPerServing(v || 0)} />
             </label>
           </div>
         )}

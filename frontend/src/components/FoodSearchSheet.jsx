@@ -660,16 +660,18 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="nut-upload-box" style={{ marginBottom: 2 }}>
               <div className="nut-action-bar">
-                <Button size="sm" variant="tinted" icon="camera" onClick={() => cfFileRef.current?.click()} disabled={cfParsing} style={{ flex: 1, minWidth: 0 }}>
+                <Button size="sm" variant="tinted" icon="camera" onClick={() => cfFileRef.current?.click()} disabled={cfParsing} style={{ width: '100%' }}>
                   {cfParsing
                     ? t('Analyzing screenshot...')
                     : cfPhotos.length > 0
                       ? t('Add more screenshots ({0})', String(cfPhotos.length))
                       : t('Upload nutrition label photo')}
                 </Button>
-                <Button size="sm" variant="ghost" icon="key" onClick={() => setCfKeyOpen(o => !o)} style={hasGeminiKey ? { color: 'var(--green)' } : undefined}>
-                  {hasGeminiKey ? t('Gemini OK') : t('Gemini key')}
-                </Button>
+                <div className="nut-action-row">
+                  <Button size="sm" variant="ghost" icon="key" onClick={() => setCfKeyOpen(o => !o)} style={{ flex: 1, ...(hasGeminiKey ? { color: 'var(--green)' } : {}) }}>
+                    {hasGeminiKey ? t('Gemini OK') : t('Gemini key')}
+                  </Button>
+                </div>
               </div>
               {cfPhotos.length > 0 && (
                 <div className="nut-thumb-strip">
@@ -713,26 +715,26 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
               </label>
               <label className="nut-field">
                 <span>{t('Serving size (g)')}</span>
-                <NumberField decimal={false} value={cfServing} onChange={v => setCfServing(v || 100)} />
+                <NumberField className="field" decimal={false} value={cfServing} onChange={v => setCfServing(v || 100)} />
               </label>
             </div>
             <div className="small dim" style={{ marginTop: 4 }}>{t('Nutrition per 100g')}</div>
             <div className="nut-grid2">
               <label className="nut-field">
                 <span>{t('Calories (kcal)')}</span>
-                <NumberField decimal={false} value={cfKcal} onChange={v => setCfKcal(v || 0)} />
+                <NumberField className="field" decimal={false} value={cfKcal} onChange={v => setCfKcal(v || 0)} />
               </label>
               <label className="nut-field">
                 <span>{t('Protein (g)')}</span>
-                <NumberField decimal value={cfPro} onChange={v => setCfPro(v || 0)} />
+                <NumberField className="field" decimal value={cfPro} onChange={v => setCfPro(v || 0)} />
               </label>
               <label className="nut-field">
                 <span>{t('Carbs (g)')}</span>
-                <NumberField decimal value={cfCarb} onChange={v => setCfCarb(v || 0)} />
+                <NumberField className="field" decimal value={cfCarb} onChange={v => setCfCarb(v || 0)} />
               </label>
               <label className="nut-field">
                 <span>{t('Fat (g)')}</span>
-                <NumberField decimal value={cfFat} onChange={v => setCfFat(v || 0)} />
+                <NumberField className="field" decimal value={cfFat} onChange={v => setCfFat(v || 0)} />
               </label>
             </div>
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
