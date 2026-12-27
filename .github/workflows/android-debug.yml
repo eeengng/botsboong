@@ -49,7 +49,9 @@ jobs:
         working-directory: frontend/android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleSideloadDebug --no-daemon
+          VER_CODE=$((20100 + GITHUB_RUN_NUMBER))
+          VER_NAME="${GITHUB_REF_NAME#v}"
+          ./gradlew :app:assembleSideloadDebug --no-daemon -PversionCodeOverride="$VER_CODE" -PversionNameOverride="$VER_NAME"
 
       - name: Prepare versioned APK file
         run: |
