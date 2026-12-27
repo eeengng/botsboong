@@ -6443,5 +6443,8 @@ export default {
   "Edit protein stock": "Edit protein stock",
   "Merge into existing item": "Merge into existing item",
   "Merged into \"{0}\"": "Merged into \"{0}\"",
-  "Select target product": "Select target product"
+  "Select target product": "Select target product",
+  "Edit comparison item": "Edit comparison item",
+  "Get API key": "Get API key",
+  "Scan nutrition label (OCR)": "Scan nutrition label (OCR)"
 }

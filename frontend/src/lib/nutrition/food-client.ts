@@ -194,9 +194,14 @@ async function fetchWithRetry(
   throw lastErr instanceof Error ? lastErr : new Error('fetch-failed')
 }
 
-async function searchOffDirect(query: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
+async function searchOffDirect(query: string, fetchFn: typeof fetch, fast: boolean = false): Promise<FoodItem[]> {
   const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=20&fields=${OFF_FIELDS}`
-  const r = await fetchWithRetry(fetchFn, url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(12000) }, 1)
+  const r = await fetchWithRetry(
+    fetchFn,
+    url,
+    { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(fast ? 5000 : 8000) },
+    fast ? 0 : 1,
+  )
   if (!r.ok) throw new Error('HTTP ' + r.status)
   const body = (await r.json()) as { products?: Record<string, unknown>[] }
   return (Array.isArray(body?.products) ? body.products : [])
@@ -293,42 +298,50 @@ export async function searchFoods(
   }
 
   const coreItems = source !== 'off' ? searchKoreanCoreFoods(q, 8) : []
+  const isNative = typeof window !== 'undefined' && Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.())
 
-  try {
-    const r = await fetchFn(
-      `${base}/api/nutrition/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`,
-      { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: AbortSignal.timeout?.(12000) },
-    )
-    if (r.ok) {
-      const body = (await r.json()) as { items?: FoodItem[]; sources?: FoodSearchResult['sources'] }
-      const srvItems = Array.isArray(body?.items) ? body.items : []
-      const srvSources = body?.sources || {}
-      if (source === 'off' || srvSources.kr === 'ok' || !localMfdsKey) {
-        const out = { items: dedupeFoods([...coreItems, ...srvItems]), sources: srvSources }
-        if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
-        return out
-      }
-      try {
-        const krItems = await searchMfdsDirect(q, localMfdsKey, directFetch)
-        const merged = (HANGUL_RE.test(q) || source === 'kr')
-          ? dedupeFoods([...coreItems, ...krItems, ...srvItems])
-          : dedupeFoods([...srvItems, ...coreItems, ...krItems])
-        const out: FoodSearchResult = { items: merged, sources: { ...srvSources, kr: 'ok' } }
-        if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
-        return out
-      } catch (e) {
-        return {
-          items: dedupeFoods([...coreItems, ...srvItems]),
-          sources: { ...srvSources, kr: 'error', krError: e instanceof Error ? e.message : 'error' },
+  // Skip relative /api proxy on standalone native mobile apps (no backend server at capacitor://localhost).
+  if (base || !isNative) {
+    try {
+      const r = await fetchFn(
+        `${base}/api/nutrition/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`,
+        { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: AbortSignal.timeout?.(8000) },
+      )
+      if (r.ok) {
+        const ct = r.headers?.get?.('content-type') || ''
+        if (!ct.includes('html')) {
+          const body = (await r.json()) as { items?: FoodItem[]; sources?: FoodSearchResult['sources'] }
+          const srvItems = Array.isArray(body?.items) ? body.items : []
+          const srvSources = body?.sources || {}
+          if (source === 'off' || srvSources.kr === 'ok' || !localMfdsKey) {
+            const out = { items: dedupeFoods([...coreItems, ...srvItems]), sources: srvSources }
+            if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+            return out
+          }
+          try {
+            const krItems = await searchMfdsDirect(q, localMfdsKey, directFetch)
+            const merged = (HANGUL_RE.test(q) || source === 'kr')
+              ? dedupeFoods([...coreItems, ...krItems, ...srvItems])
+              : dedupeFoods([...srvItems, ...coreItems, ...krItems])
+            const out: FoodSearchResult = { items: merged, sources: { ...srvSources, kr: 'ok' } }
+            if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+            return out
+          } catch (e) {
+            return {
+              items: dedupeFoods([...coreItems, ...srvItems]),
+              sources: { ...srvSources, kr: 'error', krError: e instanceof Error ? e.message : 'error' },
+            }
+          }
         }
       }
+    } catch {
+      // Fall through to direct client/native search below.
     }
-  } catch {
-    // Fall through to direct client/native search below.
   }
 
   const wantKr = source === 'all' || source === 'kr'
   const wantOff = source === 'all' || source === 'off'
+  const fastOff = wantKr && HANGUL_RE.test(q)
   const [krRes, offRes] = await Promise.all([
     wantKr
       ? (localMfdsKey
@@ -338,7 +351,7 @@ export async function searchFoods(
           : Promise.resolve({ status: 'unconfigured' as const, items: [] as FoodItem[], err: '' }))
       : Promise.resolve(null),
     wantOff
-      ? searchOffDirect(q, directFetch)
+      ? searchOffDirect(q, directFetch, fastOff)
           .then(items => ({ status: 'ok' as const, items, err: '' }))
           .catch(e => ({ status: 'error' as const, items: [] as FoodItem[], err: e instanceof Error ? e.message : 'error' }))
       : Promise.resolve(null),

@@ -142,9 +142,20 @@ export function NutritionSettingsSheet({ close }) {
         </div>
 
         <div className="nut-upload-box" style={{ marginBottom: 0 }}>
-          <div className="row between" style={{ marginBottom: 4 }}>
+          <div className="row between" style={{ marginBottom: 4, gap: 6 }}>
             <span className="small" style={{ fontWeight: 600 }}>{t('Korean MFDS API key (on this device only)')}</span>
-            {hasMfdsKey && <span className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>{t('MFDS OK')}</span>}
+            <span className="row" style={{ gap: 8 }}>
+              {hasMfdsKey && <span className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>{t('MFDS OK')}</span>}
+              <a
+                href="https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84DB%EC%A0%95%EB%B3%B4"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="small"
+                style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
+              >
+                {t('Get API key')} ↗
+              </a>
+            </span>
           </div>
           <div className="small muted" style={{ marginBottom: 6 }}>
             {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}

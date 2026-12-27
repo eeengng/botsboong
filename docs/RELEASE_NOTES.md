@@ -4,7 +4,15 @@
 
 ---
 
-## [v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) — 식약처 MFDS v03 수정 · 내장 한국 식품 DB · 검색 자동 재시도/캐시 (최신)
+## [v1.4.6](https://github.com/eeengng/botsboong/releases/tag/v1.4.6) — 0ms 즉시 검색 · MFDS 키 발급 링크 · 영양성분 OCR 버튼 · 단성비 수정 (최신)
+* **타이핑 즉시 0ms 내장 한국 DB 표시 & OFF 지연 차단:** 모바일 단독 모드에서 불필요한 로컬 프록시 호출을 건너뛰고 Open Food Facts 503/지연이 식약처 검색을 막지 않도록 개선했습니다.
+* **식약처 API 키 발급 바로가기 링크:** 음식 검색 및 식단 설정의 MFDS 키 창에 공공데이터포털 `식품영양성분DB정보` 직행 링크(`키 발급 바로가기 ↗`)를 추가했습니다.
+* **검색바 QR → 영양성분표 OCR 카메라 버튼:** 음식 추가 검색창 우측 카메라 버튼으로 바로 영양성분표 사진을 업로드해 이름·100g당 영양성분을 자동 추출·저장합니다.
+* **프로틴 단성비 비교 탭 사후 수정(✏️):** 단성비 비교 카드에서도 언제든 제품명·원료(유청/대두)·용량·가격·단백질 함량을 수정할 수 있습니다.
+
+---
+
+## [v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) — 식약처 MFDS v03 수정 · 내장 한국 식품 DB · 검색 자동 재시도/캐시
 * **식약처 MFDS v03(`FoodNtrCpntDbInfo03`) 지원 & 영양성분 필드 교정:**
   * 최신 공공데이터포털 엔드포인트 `FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03`를 우선 호출하고 구버전 키는 `02`로 자동 폴백합니다.
   * 실제 v03 응답 기준으로 `AMT_NUM6`(탄수화물), `AMT_NUM7`(당류), `AMT_NUM8`(식이섬유) 매핑을 정확히 교정했습니다.

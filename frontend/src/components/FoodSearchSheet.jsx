@@ -12,10 +12,13 @@ import {
 } from '../lib/nutrition/diary.ts'
 import { getVisionApiKey, proteinInventoryOf, proteinToFoodItem, setVisionApiKey } from '../lib/nutrition/protein.ts'
 import { getMfdsApiKey, lookupBarcode, parseFoodImages, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
+import { searchKoreanCoreFoods } from '../lib/nutrition/kr-core-foods.ts'
 import { scanCode, webScanner } from '../lib/scan.js'
 import CameraScan from './CameraScan.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
+
+const MFDS_PORTAL_URL = 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84DB%EC%A0%95%EB%B3%B4'
 
 export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const S = useStore(st => st.S)
@@ -66,6 +69,10 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const recents = useMemo(() => recentFoodsOf(S, 20), [S.nutritionDays])
   const customs = useMemo(() => customFoodsOf(S), [S.customFoods])
   const favorites = useMemo(() => favoriteFoodsOf(S), [S.customFoods])
+  const instantCore = useMemo(
+    () => (source !== 'off' && query.trim() ? searchKoreanCoreFoods(query.trim(), 8) : []),
+    [query, source],
+  )
   const stockedProteins = useMemo(() => proteinInventoryOf(S).map(proteinToFoodItem).filter(Boolean), [S.proteinInventory])
   const recipes = useMemo(() => recipesOf(S).map(recipeToFoodItem).filter(Boolean), [S.nutritionRecipes])
 
@@ -111,6 +118,8 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
     const pickedFiles = [...(e.target.files || [])]
     e.target.value = ''
     if (!pickedFiles.length) return
+    setTab('custom')
+    setCreating(true)
     const added = pickedFiles.map(file => {
       let url = null
       try { url = URL.createObjectURL(file) } catch { /* test env */ }
@@ -153,14 +162,15 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
     }
   }
 
-  const runSearch = async (e, { noCache = false } = {}) => {
+  const runSearch = async (e, { noCache = false, overrideSource } = {}) => {
     e?.preventDefault()
     const q = query.trim()
     if (!q) return
+    const src = overrideSource || source
     const rid = ++reqIdRef.current
     setLoading(true)
     try {
-      const res = await searchFoods(q, { source, noCache })
+      const res = await searchFoods(q, { source: src, noCache })
       if (rid === reqIdRef.current) setResult(res)
     } finally {
       if (rid === reqIdRef.current) setLoading(false)
@@ -330,6 +340,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
   return (
     <>
+      <input ref={cfFileRef} type="file" accept="image/*" multiple hidden onChange={onCustomPhotoPick} />
       <h3>{t('Add food')}</h3>
       <div style={{ marginBottom: 10 }}>
         <Segmented
@@ -357,8 +368,15 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
             <Button type="submit" variant="primary" size="sm" disabled={loading}>
               <Icon name="magnifier" />
             </Button>
-            <Button type="button" variant="tinted" size="sm" onClick={startBarcodeScan} aria-label={t('Scan barcode')}>
-              <Icon name="qr" />
+            <Button
+              type="button"
+              variant="tinted"
+              size="sm"
+              onClick={() => cfFileRef.current?.click()}
+              aria-label={t('Scan nutrition label (OCR)')}
+              title={t('Scan nutrition label (OCR)')}
+            >
+              <Icon name="camera" />
             </Button>
           </form>
 
@@ -368,7 +386,12 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
               ['kr', t('Korean DB (MFDS)')],
               ['off', t('Open Food Facts')],
             ].map(([k, lbl]) => (
-              <button key={k} type="button" className={'chip' + (source === k ? ' on' : '')} onClick={() => setSource(k)}>
+              <button
+                key={k}
+                type="button"
+                className={'chip' + (source === k ? ' on' : '')}
+                onClick={() => { setSource(k); if (query.trim()) void runSearch(null, { overrideSource: k }) }}
+              >
                 {lbl}
               </button>
             ))}
@@ -384,7 +407,18 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
           {mfdsOpen && (
             <div className="nut-upload-box" style={{ marginBottom: 8 }}>
-              <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>{t('Korean MFDS API key (on this device only)')}</div>
+              <div className="row between" style={{ marginBottom: 4, gap: 6 }}>
+                <span className="small" style={{ fontWeight: 600 }}>{t('Korean MFDS API key (on this device only)')}</span>
+                <a
+                  href={MFDS_PORTAL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="small"
+                  style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                >
+                  {t('Get API key')} ↗
+                </a>
+              </div>
               <div className="small muted" style={{ marginBottom: 6 }}>
                 {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}
               </div>
@@ -408,7 +442,8 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
             </div>
           )}
 
-          {(result?.sources.kr === 'error' || result?.sources.off === 'error') && !loading && (
+          {((result?.sources.kr === 'error' && source !== 'off')
+            || (result?.sources.off === 'error' && (source === 'off' || result.items.length === 0))) && !loading && (
             <div className="row between small" style={{ marginBottom: 8, gap: 6, color: 'var(--orange)' }}>
               <span>
                 {result.sources.kr === 'error'
@@ -422,7 +457,39 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
           )}
 
           {loading ? (
-            <div className="small muted" style={{ padding: '16px 0', textAlign: 'center' }}>{t('Searching...')}</div>
+            <>
+              <div className="small muted" style={{ padding: '6px 0' }}>{t('Searching...')}</div>
+              {instantCore.length > 0 && (
+                <div className="nut-results">
+                  {instantCore.map(item => {
+                    const fav = isFavoriteFood(S, item)
+                    return (
+                      <div key={item.id} className="nut-entry">
+                        <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                          <div className="nut-entry-name">
+                            <span className="nut-src-badge kr">KR</span>
+                            {item.name}
+                          </div>
+                          <div className="nut-entry-meta">
+                            P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
+                          </div>
+                        </button>
+                        <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                        <button
+                          type="button"
+                          className="iconbtn"
+                          aria-label={t('Favorites')}
+                          onClick={e => onToggleFav(item, e)}
+                          style={{ color: fav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 16 }}
+                        >
+                          {fav ? '★' : '☆'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </>
           ) : result ? (
             result.items.length ? (
               <div className="nut-results">
@@ -461,6 +528,35 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                 {t('No foods found. Try another term or create a custom food.')}
               </div>
             )
+          ) : instantCore.length > 0 ? (
+            <div className="nut-results">
+              {instantCore.map(item => {
+                const fav = isFavoriteFood(S, item)
+                return (
+                  <div key={item.id} className="nut-entry">
+                    <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                      <div className="nut-entry-name">
+                        <span className="nut-src-badge kr">KR</span>
+                        {item.name}
+                      </div>
+                      <div className="nut-entry-meta">
+                        P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
+                      </div>
+                    </button>
+                    <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Favorites')}
+                      onClick={e => onToggleFav(item, e)}
+                      style={{ color: fav ? 'var(--gold-ink, var(--orange))' : 'var(--label-2)', fontSize: 16 }}
+                    >
+                      {fav ? '★' : '☆'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           ) : favorites.length > 0 ? (
             <>
               <div className="small dim" style={{ margin: '2px 0 6px' }}>★ {t('Favorites')} ({favorites.length})</div>
@@ -562,7 +658,6 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
       {tab === 'custom' && (
         creating ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <input ref={cfFileRef} type="file" accept="image/*" multiple hidden onChange={onCustomPhotoPick} />
             <div className="nut-upload-box" style={{ marginBottom: 2 }}>
               <div className="nut-action-bar">
                 <Button size="sm" variant="tinted" icon="camera" onClick={() => cfFileRef.current?.click()} disabled={cfParsing} style={{ flex: 1, minWidth: 0 }}>

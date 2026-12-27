@@ -6388,5 +6388,8 @@ export default {
   "Edit protein stock": "프로틴 재고 수정",
   "Merge into existing item": "기존 항목에 수동 병합",
   "Merged into \"{0}\"": "\"{0}\" 항목에 병합했어요",
-  "Select target product": "병합할 기존 제품 선택"
+  "Select target product": "병합할 기존 제품 선택",
+  "Edit comparison item": "단성비 제품 수정",
+  "Get API key": "키 발급 바로가기",
+  "Scan nutrition label (OCR)": "영양성분표 OCR 촬영"
 }

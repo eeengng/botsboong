@@ -37,6 +37,10 @@ export function ProteinCompareTab() {
     useUI.getState().openSheet(close => <ProteinFormSheet mode="compare" close={close} />)
   }
 
+  const openEdit = item => {
+    useUI.getState().openSheet(close => <ProteinFormSheet mode="compare" editItem={item} close={close} />)
+  }
+
   const buyAndStock = item => {
     useStore.getState().update(s => {
       promoteCompareToInventory(s, item)
@@ -141,6 +145,14 @@ export function ProteinCompareTab() {
                     <Button size="sm" variant="tinted" icon="plus" onClick={() => buyAndStock(item)} style={{ flex: 1 }}>
                       {t('Purchased → Add to stock')}
                     </Button>
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Edit')}
+                      onClick={() => openEdit(item)}
+                    >
+                      <Icon name="pencil" />
+                    </button>
                     <button
                       type="button"
                       className="iconbtn"

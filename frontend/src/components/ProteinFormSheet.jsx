@@ -197,6 +197,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
         }
       } else {
         saveCompareItem(s, {
+          ...(isEdit ? { id: editItem.id } : {}),
           name: cleanName,
           brand: brand.trim() || undefined,
           proteinType,
@@ -207,7 +208,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
           carbsPerServingG,
           fatPerServingG,
           price,
-          purchasedDate: todayISO(),
+          purchasedDate: editItem?.purchasedDate || todayISO(),
         })
       }
     })
@@ -223,7 +224,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
 
   return (
     <>
-      <h3>{isEdit ? t('Edit protein stock') : mode === 'inventory' ? t('Add protein stock') : t('Add protein to compare')}</h3>
+      <h3>{isEdit ? (mode === 'compare' ? t('Edit comparison item') : t('Edit protein stock')) : mode === 'inventory' ? t('Add protein stock') : t('Add protein to compare')}</h3>
 
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFilePick} />
       <div className="nut-upload-box">
