@@ -6397,5 +6397,6 @@ export default {
   "Review extracted values below and tap Save.": "추출된 수치를 아래에서 확인·수정한 뒤 저장해 주세요.",
   "Review OCR values": "추출 결과 확인·수정",
   "Save all ({0})": "모두 저장 ({0})",
-  "Deleted": "삭제됨"
+  "Deleted": "삭제됨",
+  "Review extracted values below and save.": "추출된 수치를 확인·수정한 뒤 저장해 주세요."
 }

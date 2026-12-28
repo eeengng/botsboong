@@ -6408,5 +6408,6 @@ export default {
   "Review extracted values below and tap Save.": "Review extracted values below and tap Save.",
   "Review OCR values": "Review OCR values",
   "Save all ({0})": "Save all ({0})",
-  "Deleted": "Deleted"
+  "Deleted": "Deleted",
+  "Review extracted values below and save.": "Review extracted values below and save."
 }

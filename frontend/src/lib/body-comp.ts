@@ -172,7 +172,7 @@ export function upsertBodyComp(
   s: Partial<State>,
   input: Omit<BodyCompRecord, '_ts'>,
   now: number = Date.now(),
-  replace: boolean = false,
+  opts: { replace?: boolean } = {},
 ): BodyCompRecord | null {
   if (!ISO.test(String(input.d || ''))) return null
   const w = pos(input.weight, 20, 400)
@@ -184,7 +184,7 @@ export function upsertBodyComp(
   if (w == null && bmi == null && fatPct == null && muscle == null && fatMass == null) return null
 
   if (!isMap(s.bodyComp)) s.bodyComp = {}
-  const prev = replace ? undefined : s.bodyComp[input.d]
+  const prev = opts.replace ? undefined : s.bodyComp[input.d]
   const rec: BodyCompRecord = {
     d: input.d,
     ...(w != null ? { weight: w } : prev?.weight != null ? { weight: prev.weight } : {}),
@@ -260,8 +260,10 @@ const BODY_COMP_PROMPT = [
   'Extract body composition measurements from this Xiaomi Home / InBody / smart scale screenshot.',
   'Return ONLY a single JSON object (no markdown) with optional keys:',
   '{"date":"YYYY-MM-DD","weight":number,"bmi":number,"fatPct":number,"skeletalMuscle":number,"fatMass":number}.',
-  'CRITICAL: "skeletalMuscle" must ONLY come from an explicit "Skeletal muscle mass" / "골격근량" / "SMM" field.',
-  'NEVER use total "Muscle mass" / "근육량" / "Muscle" / "Lean body mass" / "제지방량" for "skeletalMuscle" — if only total muscle mass is shown without an explicit skeletal muscle mass value, OMIT "skeletalMuscle".',
+  'CRITICAL: "skeletalMuscle" MUST ONLY be Skeletal Muscle Mass (골격근량 / SMM / 骨骼肌).',
+  'NEVER copy total "Muscle mass" (근육량 / 肌肉量) or "Lean body mass" (제지방량 / FFM) into "skeletalMuscle".',
+  'If both "Muscle mass" and "Skeletal muscle mass" appear, extract ONLY "Skeletal muscle mass".',
+  'If only total "Muscle mass" (근육량) appears without "Skeletal muscle mass" (골격근량), OMIT "skeletalMuscle".',
   'All weights in kg, fatPct in %. If year is missing on the screenshot, use the current year. Omit unknown keys.',
 ].join(' ')
 
@@ -316,7 +318,7 @@ export async function parseBodyCompImage(
       const weight = pos(raw.weight, 20, 400)
       const bmi = pos(raw.bmi, 8, 80)
       const fatPct = pos(raw.fatPct, 2, 75)
-      const muscle = pos(raw.skeletalMuscle ?? raw.muscle, 5, 120)
+      const muscle = pos(raw.skeletalMuscle ?? raw.skeletal_muscle ?? raw.smm, 5, 120)
       let fatMass = pos(raw.fatMass, 1, 200)
       if (fatMass == null && weight != null && fatPct != null) fatMass = r1((weight * fatPct) / 100)
       if (weight == null && bmi == null && fatPct == null && muscle == null && fatMass == null) {
