@@ -8,7 +8,7 @@ import { useUI } from '../store/useUI.js'
 import { fmtNum, todayISO } from '../lib/format.ts'
 import { t } from '../lib/i18n.js'
 import {
-  BODY_COMP_METRICS, bodyCompRecordsOf, exportBodyCompCsv, parseBodyCompCsv,
+  BODY_COMP_METRICS, bodyCompRecordsOf, deleteBodyComp, exportBodyCompCsv, parseBodyCompCsv,
   parseBodyCompImage, upsertBodyComp, weeklyTrajectory, weightLossQuality,
 } from '../lib/body-comp.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
@@ -42,11 +42,13 @@ export default function BodyComp() {
   // Gemini photo OCR state
   const [ocrBusy, setOcrBusy] = useState(false)
   const [ocrNote, setOcrNote] = useState('')
+  const [ocrDrafts, setOcrDrafts] = useState([])
   const [keyOpen, setKeyOpen] = useState(false)
   const [hasKey, setHasKey] = useState(false)
   const [keyDraft, setKeyDraft] = useState('')
 
-  // Manual entry & CSV state
+  // Manual entry / record edit & CSV state
+  const [editingDate, setEditingDate] = useState(null)
   const [inDate, setInDate] = useState(todayISO())
   const [inWeight, setInWeight] = useState(null)
   const [inBmi, setInBmi] = useState(null)
@@ -54,6 +56,7 @@ export default function BodyComp() {
   const [inMuscle, setInMuscle] = useState(null)
   const [inFatMass, setInFatMass] = useState(null)
   const [csvText, setCsvText] = useState('')
+  const manualRef = useRef(null)
 
   useEffect(() => {
     getVisionApiKey().then(k => setHasKey(!!k)).catch(() => {})
@@ -79,7 +82,7 @@ export default function BodyComp() {
     if (!files.length) return
     setOcrBusy(true)
     setOcrNote('')
-    let added = 0
+    const extracted = []
     let lastErr = ''
     try {
       for (const file of files) {
@@ -90,21 +93,105 @@ export default function BodyComp() {
           return
         }
         if (res.mode === 'ai' && res.record) {
-          useStore.getState().update(s => { upsertBodyComp(s, res.record) })
-          added++
+          extracted.push({
+            d: res.record.d,
+            weight: res.record.weight ?? null,
+            bmi: res.record.bmi ?? null,
+            fatPct: res.record.fatPct ?? null,
+            muscle: res.record.muscle ?? null,
+            fatMass: res.record.fatMass ?? null,
+          })
         } else if (res.message) {
           lastErr = res.message
         }
       }
-      if (added > 0) {
-        setOcrNote(t('Imported {0} body composition report(s) from screenshot.', String(added)))
-        useUI.getState().toast(t('Imported {0} body composition report(s) from screenshot.', String(added)))
+      if (extracted.length > 0) {
+        setOcrDrafts(prev => [...prev, ...extracted])
+        setOcrNote(t('Review extracted values below and tap Save.'))
       } else {
         setOcrNote(t('Could not extract measurements from that screenshot.') + (lastErr ? ` (${lastErr})` : ''))
       }
     } finally {
       setOcrBusy(false)
     }
+  }
+
+  const patchDraft = (idx, patch) => {
+    setOcrDrafts(list => list.map((item, i) => (i === idx ? { ...item, ...patch } : item)))
+  }
+
+  const saveDraftAt = idx => {
+    const item = ocrDrafts[idx]
+    if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.d)) {
+      useUI.getState().toast(t('Choose a valid date'))
+      return
+    }
+    let ok = null
+    useStore.getState().update(s => {
+      ok = upsertBodyComp(s, {
+        d: item.d,
+        ...(item.weight != null ? { weight: item.weight } : {}),
+        ...(item.bmi != null ? { bmi: item.bmi } : {}),
+        ...(item.fatPct != null ? { fatPct: item.fatPct } : {}),
+        ...(item.muscle != null ? { muscle: item.muscle } : {}),
+        ...(item.fatMass != null ? { fatMass: item.fatMass } : {}),
+      })
+    })
+    if (!ok) {
+      useUI.getState().toast(t('Enter at least one measurement'))
+      return
+    }
+    setOcrDrafts(list => list.filter((_, i) => i !== idx))
+    useUI.getState().toast(t('Body composition saved'))
+  }
+
+  const saveAllDrafts = () => {
+    let saved = 0
+    const remaining = []
+    useStore.getState().update(s => {
+      for (const item of ocrDrafts) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(item.d)) { remaining.push(item); continue }
+        const ok = upsertBodyComp(s, {
+          d: item.d,
+          ...(item.weight != null ? { weight: item.weight } : {}),
+          ...(item.bmi != null ? { bmi: item.bmi } : {}),
+          ...(item.fatPct != null ? { fatPct: item.fatPct } : {}),
+          ...(item.muscle != null ? { muscle: item.muscle } : {}),
+          ...(item.fatMass != null ? { fatMass: item.fatMass } : {}),
+        })
+        if (ok) saved++
+        else remaining.push(item)
+      }
+    })
+    setOcrDrafts(remaining)
+    if (saved > 0) {
+      setOcrNote('')
+      useUI.getState().toast(t('Imported {0} body composition report(s) from screenshot.', String(saved)))
+    }
+  }
+
+  const startEditRecord = r => {
+    setEditingDate(r.d)
+    setInDate(r.d)
+    setInWeight(r.weight ?? null)
+    setInBmi(r.bmi ?? null)
+    setInFatPct(r.fatPct ?? null)
+    setInMuscle(r.muscle ?? null)
+    setInFatMass(r.fatMass ?? null)
+    setToolsOpen(true)
+    setTimeout(() => manualRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }), 50)
+  }
+
+  const cancelEditRecord = () => {
+    setEditingDate(null)
+    setInDate(todayISO())
+    setInWeight(null); setInBmi(null); setInFatPct(null); setInMuscle(null); setInFatMass(null)
+  }
+
+  const removeRecord = d => {
+    useStore.getState().update(s => { deleteBodyComp(s, d) })
+    if (editingDate === d) cancelEditRecord()
+    useUI.getState().toast(t('Deleted'))
   }
 
   const saveGeminiKey = async () => {
@@ -123,6 +210,7 @@ export default function BodyComp() {
     }
     let ok = null
     useStore.getState().update(s => {
+      if (editingDate && editingDate !== inDate) deleteBodyComp(s, editingDate)
       ok = upsertBodyComp(s, {
         d: inDate,
         ...(inWeight != null ? { weight: inWeight } : {}),
@@ -130,12 +218,14 @@ export default function BodyComp() {
         ...(inFatPct != null ? { fatPct: inFatPct } : {}),
         ...(inMuscle != null ? { muscle: inMuscle } : {}),
         ...(inFatMass != null ? { fatMass: inFatMass } : {}),
-      })
+      }, Date.now(), Boolean(editingDate))
     })
     if (!ok) {
       useUI.getState().toast(t('Enter at least one measurement'))
       return
     }
+    setEditingDate(null)
+    setInDate(todayISO())
     setInWeight(null); setInBmi(null); setInFatPct(null); setInMuscle(null); setInFatMass(null)
     useUI.getState().toast(t('Body composition saved'))
   }
@@ -235,6 +325,55 @@ export default function BodyComp() {
           </Button>
         </div>
         {ocrNote && <div className="small muted" style={{ marginTop: 8 }}>{ocrNote}</div>}
+        {ocrDrafts.length > 0 && (
+          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sep)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {ocrDrafts.map((dr, idx) => (
+              <div key={idx} style={{ padding: 10, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--sep)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="row between" style={{ gap: 6 }}>
+                  <span className="small" style={{ fontWeight: 600 }}>{t('Review OCR values')} {ocrDrafts.length > 1 ? `#${idx + 1}` : ''}</span>
+                  <button type="button" className="iconbtn" style={{ width: 26, height: 26 }} aria-label={t('Cancel')} onClick={() => setOcrDrafts(l => l.filter((_, i) => i !== idx))}>
+                    <Icon name="xmark" />
+                  </button>
+                </div>
+                <div className="nut-grid2">
+                  <label className="nut-field">
+                    <span>{t('Date')}</span>
+                    <TextField type="date" value={dr.d} onChange={e => patchDraft(idx, { d: e.target.value })} />
+                  </label>
+                  <label className="nut-field">
+                    <span>{t('Body weight')} ({S.unit})</span>
+                    <NumberField className="field" nullable decimal value={dr.weight} onChange={v => patchDraft(idx, { weight: v })} placeholder="75.0" />
+                  </label>
+                  <label className="nut-field">
+                    <span>BMI</span>
+                    <NumberField className="field" nullable decimal value={dr.bmi} onChange={v => patchDraft(idx, { bmi: v })} placeholder="23.5" />
+                  </label>
+                  <label className="nut-field">
+                    <span>{t('Body fat %')}</span>
+                    <NumberField className="field" nullable decimal value={dr.fatPct} onChange={v => patchDraft(idx, { fatPct: v })} placeholder="18.0" />
+                  </label>
+                  <label className="nut-field">
+                    <span>{t('Skeletal muscle')} (kg)</span>
+                    <NumberField className="field" nullable decimal value={dr.muscle} onChange={v => patchDraft(idx, { muscle: v })} placeholder="35.0" />
+                  </label>
+                  <label className="nut-field">
+                    <span>{t('Body fat mass')} (kg)</span>
+                    <NumberField className="field" nullable decimal value={dr.fatMass} onChange={v => patchDraft(idx, { fatMass: v })} placeholder="13.5" />
+                  </label>
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <Button size="sm" variant="tinted" onClick={() => setOcrDrafts(l => l.filter((_, i) => i !== idx))} style={{ flex: 1 }}>{t('Cancel')}</Button>
+                  <Button size="sm" variant="primary" onClick={() => saveDraftAt(idx)} style={{ flex: 1 }}>{t('Save record')}</Button>
+                </div>
+              </div>
+            ))}
+            {ocrDrafts.length > 1 && (
+              <Button size="sm" variant="primary" onClick={saveAllDrafts} style={{ width: '100%' }}>
+                {t('Save all ({0})', String(ocrDrafts.length))}
+              </Button>
+            )}
+          </div>
+        )}
         {keyOpen && (
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sep)' }}>
             <div className="small muted" style={{ marginBottom: 6 }}>
@@ -365,6 +504,7 @@ export default function BodyComp() {
                   <th>{t('Body fat mass')}</th>
                   <th>{t('Body fat %')}</th>
                   <th>{t('Skeletal muscle')}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -376,6 +516,11 @@ export default function BodyComp() {
                     <td>{r.fatMass != null ? fmtNum(r.fatMass) : '–'}</td>
                     <td>{r.fatPct != null ? fmtNum(r.fatPct) + '%' : '–'}</td>
                     <td>{r.muscle != null ? fmtNum(r.muscle) : '–'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button type="button" className="iconbtn" style={{ width: 28, height: 28 }} aria-label={t('Edit')} onClick={() => startEditRecord(r)}>
+                        <Icon name="pencil" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -390,10 +535,10 @@ export default function BodyComp() {
       )}
 
       {/* 7. Manual Entry + CSV Import / Export Accordion */}
-      <div className="card">
+      <div className="card" ref={manualRef}>
         <button type="button" className="row between" onClick={() => setToolsOpen(o => !o)} style={{ width: '100%', background: 'none', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer' }}>
           <div style={{ textAlign: 'left' }}>
-            <div style={{ fontWeight: 600 }}>{t('Manual entry & CSV import/backup')}</div>
+            <div style={{ fontWeight: 600 }}>{editingDate ? `${t('Edit')} (${editingDate})` : t('Manual entry & CSV import/backup')}</div>
             <div className="small muted">{t('Add a single reading, paste CSV rows, or export CSV backup.')}</div>
           </div>
           <Icon name={toolsOpen ? 'chevronUp' : 'chevronDown'} />
@@ -408,26 +553,34 @@ export default function BodyComp() {
               </label>
               <label className="nut-field">
                 <span>{t('Body weight')} ({S.unit})</span>
-                <NumberField nullable decimal value={inWeight} onChange={setInWeight} placeholder="75.0" />
+                <NumberField className="field" nullable decimal value={inWeight} onChange={setInWeight} placeholder="75.0" />
               </label>
               <label className="nut-field">
                 <span>BMI</span>
-                <NumberField nullable decimal value={inBmi} onChange={setInBmi} placeholder="23.5" />
+                <NumberField className="field" nullable decimal value={inBmi} onChange={setInBmi} placeholder="23.5" />
               </label>
               <label className="nut-field">
                 <span>{t('Body fat %')}</span>
-                <NumberField nullable decimal value={inFatPct} onChange={setInFatPct} placeholder="18.0" />
+                <NumberField className="field" nullable decimal value={inFatPct} onChange={setInFatPct} placeholder="18.0" />
               </label>
               <label className="nut-field">
                 <span>{t('Skeletal muscle')} (kg)</span>
-                <NumberField nullable decimal value={inMuscle} onChange={setInMuscle} placeholder="35.0" />
+                <NumberField className="field" nullable decimal value={inMuscle} onChange={setInMuscle} placeholder="35.0" />
               </label>
               <label className="nut-field">
                 <span>{t('Body fat mass')} (kg)</span>
-                <NumberField nullable decimal value={inFatMass} onChange={setInFatMass} placeholder="13.5" />
+                <NumberField className="field" nullable decimal value={inFatMass} onChange={setInFatMass} placeholder="13.5" />
               </label>
             </div>
-            <Button variant="primary" size="sm" onClick={saveSingle}>{t('Save record')}</Button>
+            <div className="row" style={{ gap: 8 }}>
+              {editingDate && (
+                <Button variant="tinted" size="sm" onClick={cancelEditRecord}>{t('Cancel')}</Button>
+              )}
+              <Button variant="primary" size="sm" onClick={saveSingle} style={{ flex: 1 }}>{t('Save record')}</Button>
+              {editingDate && (
+                <Button variant="tinted" size="sm" icon="trash" onClick={() => removeRecord(editingDate)} aria-label={t('Delete')} />
+              )}
+            </div>
 
             <div style={{ paddingTop: 10, borderTop: '1px solid var(--sep)' }}>
               <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>{t('Bulk paste CSV')}</div>

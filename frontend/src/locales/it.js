@@ -6403,5 +6403,9 @@ export default {
   "Get API key": "Get API key",
   "Scan nutrition label (OCR)": "Scan nutrition label (OCR)",
   "Report screenshot": "Report screenshot",
-  "Xiaomi Home / InBody OCR": "Xiaomi Home / InBody OCR"
+  "Xiaomi Home / InBody OCR": "Xiaomi Home / InBody OCR",
+  "Review extracted values below and tap Save.": "Review extracted values below and tap Save.",
+  "Review OCR values": "Review OCR values",
+  "Save all ({0})": "Save all ({0})",
+  "Deleted": "Deleted"
 }

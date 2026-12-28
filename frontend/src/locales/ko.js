@@ -6393,5 +6393,9 @@ export default {
   "Get API key": "키 발급 바로가기",
   "Scan nutrition label (OCR)": "영양성분표 OCR 촬영",
   "Report screenshot": "리포트 사진 등록",
-  "Xiaomi Home / InBody OCR": "샤오미 홈 · 인바디 자동 입력"
+  "Xiaomi Home / InBody OCR": "샤오미 홈 · 인바디 자동 입력",
+  "Review extracted values below and tap Save.": "추출된 수치를 아래에서 확인·수정한 뒤 저장해 주세요.",
+  "Review OCR values": "추출 결과 확인·수정",
+  "Save all ({0})": "모두 저장 ({0})",
+  "Deleted": "삭제됨"
 }
