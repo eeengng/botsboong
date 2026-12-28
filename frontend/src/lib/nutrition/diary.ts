@@ -1,16 +1,107 @@
 // Pure state helpers for S.nutritionDays, S.customFoods, and S.nutritionRecipes.
 // All mutations stamp `_ts` so lib/sync-merge.ts (STAMPED_MAPS) merges multi-device edits cleanly.
 import { uid } from '../format.ts'
-import type { FoodItem, ISODate, MealEntry, MealSlot, NutritionDay, NutritionRecipe, State } from '../../types/model.ts'
+import type { FoodItem, ISODate, MealEntry, MealSlot, MealSlotConfig, NutritionDay, NutritionRecipe, State } from '../../types/model.ts'
 import { cleanMacros, scaleMacros } from './macros.ts'
 
 export const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
-export const MEAL_SLOT_LABEL: Record<MealSlot, string> = {
+export const MEAL_SLOT_LABEL: Record<string, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
   snack: 'Snacks',
+}
+
+export const DEFAULT_AMOUNT_PRESETS: readonly number[] = [50, 100, 150, 200]
+
+/** Returns the ordered meal slots for this profile (default 4 + any user-added snacks). */
+export function mealSlotsOf(S: Partial<State> | null | undefined): MealSlotConfig[] {
+  const raw = S?.nutritionProfile?.mealSlots
+  if (!Array.isArray(raw) || !raw.length) {
+    return MEAL_SLOTS.map(id => ({ id, custom: false }))
+  }
+  const seen = new Set<string>()
+  const out: MealSlotConfig[] = []
+  for (const item of raw) {
+    if (!item || typeof item.id !== 'string' || !item.id.trim() || seen.has(item.id)) continue
+    seen.add(item.id)
+    out.push({
+      id: item.id,
+      ...(item.label ? { label: String(item.label).trim().slice(0, 40) } : {}),
+      custom: item.custom ?? !MEAL_SLOTS.includes(item.id),
+    })
+  }
+  // Ensure the 4 built-in slots always exist even if old config missed one.
+  for (const id of MEAL_SLOTS) {
+    if (!seen.has(id)) out.push({ id, custom: false })
+  }
+  return out
+}
+
+/** Adds an extra snack slot (e.g. "Snack 2" or custom label) and persists into S.nutritionProfile.mealSlots. */
+export function addMealSlot(s: Partial<State>, label?: string, now: number = Date.now()): MealSlotConfig {
+  const cur = mealSlotsOf(s)
+  const customCount = cur.filter(x => x.custom).length
+  const cleanLabel = String(label || '').trim().slice(0, 40)
+  const slot: MealSlotConfig = {
+    id: 'snack_' + uid().slice(0, 6),
+    label: cleanLabel || `Snack ${customCount + 2}`,
+    custom: true,
+  }
+  s.nutritionProfile = { ...(s.nutritionProfile || {}), mealSlots: [...cur, slot], _ts: now }
+  return slot
+}
+
+/** Moves a meal slot up (-1) or down (+1) in the display order. */
+export function moveMealSlot(s: Partial<State>, slotId: string, delta: -1 | 1, now: number = Date.now()): boolean {
+  const cur = [...mealSlotsOf(s)]
+  const idx = cur.findIndex(x => x.id === slotId)
+  const nextIdx = idx + delta
+  if (idx < 0 || nextIdx < 0 || nextIdx >= cur.length) return false
+  const tmp = cur[idx]!
+  cur[idx] = cur[nextIdx]!
+  cur[nextIdx] = tmp
+  s.nutritionProfile = { ...(s.nutritionProfile || {}), mealSlots: cur, _ts: now }
+  return true
+}
+
+/** Removes a custom meal slot (built-in 4 cannot be removed). Reassigns any existing entries to 'snack'. */
+export function removeMealSlot(s: Partial<State>, slotId: string, now: number = Date.now()): boolean {
+  if (MEAL_SLOTS.includes(slotId)) return false
+  const cur = mealSlotsOf(s)
+  const next = cur.filter(x => x.id !== slotId)
+  if (next.length === cur.length) return false
+  s.nutritionProfile = { ...(s.nutritionProfile || {}), mealSlots: next, _ts: now }
+  if (isMap(s.nutritionDays)) {
+    for (const [iso, day] of Object.entries(s.nutritionDays)) {
+      if (!day || !Array.isArray(day.entries)) continue
+      if (day.entries.some(e => e.slot === slotId)) {
+        s.nutritionDays[iso] = {
+          ...day,
+          entries: day.entries.map(e => (e.slot === slotId ? { ...e, slot: 'snack' } : e)),
+          _ts: now,
+        }
+      }
+    }
+  }
+  return true
+}
+
+/** Returns user's quick gram preset chips (sorted ascending). */
+export function amountPresetsOf(S: Partial<State> | null | undefined): number[] {
+  const raw = S?.nutritionProfile?.amountPresets
+  if (!Array.isArray(raw)) return [...DEFAULT_AMOUNT_PRESETS]
+  const clean = [...new Set(raw.map(n => Math.round(Number(n) * 10) / 10).filter(n => Number.isFinite(n) && n >= 1 && n <= 5000))]
+  return clean.sort((a, b) => a - b)
+}
+
+/** Persists custom quick gram preset chips into S.nutritionProfile.amountPresets. */
+export function setAmountPresets(s: Partial<State>, presets: number[], now: number = Date.now()): number[] {
+  const clean = [...new Set(presets.map(n => Math.round(Number(n) * 10) / 10).filter(n => Number.isFinite(n) && n >= 1 && n <= 5000))]
+    .sort((a, b) => a - b)
+  s.nutritionProfile = { ...(s.nutritionProfile || {}), amountPresets: clean, _ts: now }
+  return clean
 }
 
 export const WATER_STEP_ML = 250
@@ -54,7 +145,7 @@ export function addMealEntry(
   const g = Math.max(1, Math.round(Number(grams) * 10) / 10)
   const entry: MealEntry = {
     id: uid(),
-    slot: MEAL_SLOTS.includes(slot) ? slot : 'snack',
+    slot: typeof slot === 'string' && slot.trim() ? slot.trim() : 'snack',
     foodId: food.id || 'custom:' + uid(),
     name: String(food.name).trim().slice(0, 120),
     ...(food.brand ? { brand: String(food.brand).trim().slice(0, 80) } : {}),

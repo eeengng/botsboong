@@ -1,0 +1,605 @@
+// Supplement inventory, NIH DSLD API lookup, Gemini multi-photo OCR,
+// RDA/UL daily micronutrient tracking, active-ingredient cost comparison,
+// and daily schedule check-off with optional local notifications.
+import { todayISO, uid } from '../format.ts'
+import { nativeFetch } from '../capacitor-fetch.js'
+import { fileToCompactBase64, getVisionApiKey } from './protein.ts'
+import type {
+  ISODate, ScheduleSlot, State, SupplementCategory, SupplementCompareItem,
+  SupplementDayLog, SupplementInventoryItem, SupplementNutrient,
+} from '../../types/model.ts'
+
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const r1 = (n: number): number => Math.round(n * 10) / 10
+
+export interface SupplementCategoryMeta {
+  key: SupplementCategory
+  label: string
+  unitLabel: string
+  /** Divisor to compute price per standard active unit (e.g. 1000mg EPA+DHA, 1000 IU Vit D). */
+  unitDivisor: number
+  /** Primary nutrient key in RDA_TABLE if applicable. */
+  nutrientKey?: string
+}
+
+export const SUPPLEMENT_CATEGORIES: readonly SupplementCategoryMeta[] = [
+  { key: 'omega3', label: 'Omega-3', unitLabel: '1,000mg EPA+DHA', unitDivisor: 1000, nutrientKey: 'epaDha' },
+  { key: 'vitaminD', label: 'Vitamin D', unitLabel: '1,000 IU', unitDivisor: 1000, nutrientKey: 'vitaminD' },
+  { key: 'magnesium', label: 'Magnesium', unitLabel: '100mg Mg', unitDivisor: 100, nutrientKey: 'magnesium' },
+  { key: 'multivitamin', label: 'Multivitamin', unitLabel: '1 serving', unitDivisor: 1 },
+  { key: 'zinc', label: 'Zinc', unitLabel: '10mg Zn', unitDivisor: 10, nutrientKey: 'zinc' },
+  { key: 'vitaminC', label: 'Vitamin C', unitLabel: '1,000mg', unitDivisor: 1000, nutrientKey: 'vitaminC' },
+  { key: 'vitaminB', label: 'Vitamin B', unitLabel: '1 serving', unitDivisor: 1 },
+  { key: 'probiotic', label: 'Probiotic', unitLabel: '10B CFU', unitDivisor: 10 },
+  { key: 'creatine', label: 'Creatine', unitLabel: '5g', unitDivisor: 5, nutrientKey: 'creatine' },
+  { key: 'other', label: 'Other', unitLabel: '1 serving', unitDivisor: 1 },
+]
+
+export const SCHEDULE_SLOTS: readonly { key: ScheduleSlot; label: string; defaultTime: string }[] = [
+  { key: 'wake', label: 'On waking', defaultTime: '07:00' },
+  { key: 'breakfast', label: 'After breakfast', defaultTime: '08:30' },
+  { key: 'lunch', label: 'After lunch', defaultTime: '13:00' },
+  { key: 'workout', label: 'Pre / Post workout', defaultTime: '17:30' },
+  { key: 'dinner', label: 'After dinner', defaultTime: '19:30' },
+  { key: 'bedtime', label: 'Before bed', defaultTime: '22:30' },
+]
+
+export interface RdaNutrientMeta {
+  key: string
+  label: string
+  unit: string
+  rda: number
+  ul?: number
+}
+
+/** Adult daily recommended intake (RDA/AI) & tolerable upper intake level (UL) reference table. */
+export const RDA_TABLE: readonly RdaNutrientMeta[] = [
+  { key: 'vitaminD', label: 'Vitamin D', unit: 'IU', rda: 800, ul: 4000 },
+  { key: 'epaDha', label: 'Omega-3 (EPA+DHA)', unit: 'mg', rda: 1000, ul: 3000 },
+  { key: 'magnesium', label: 'Magnesium', unit: 'mg', rda: 370, ul: 700 },
+  { key: 'zinc', label: 'Zinc', unit: 'mg', rda: 10, ul: 35 },
+  { key: 'vitaminC', label: 'Vitamin C', unit: 'mg', rda: 100, ul: 2000 },
+  { key: 'vitaminB12', label: 'Vitamin B12', unit: 'mcg', rda: 2.4 },
+  { key: 'vitaminB6', label: 'Vitamin B6', unit: 'mg', rda: 1.5, ul: 100 },
+  { key: 'folate', label: 'Folate', unit: 'mcg', rda: 400, ul: 1000 },
+  { key: 'iron', label: 'Iron', unit: 'mg', rda: 10, ul: 45 },
+  { key: 'calcium', label: 'Calcium', unit: 'mg', rda: 800, ul: 2500 },
+  { key: 'selenium', label: 'Selenium', unit: 'mcg', rda: 60, ul: 400 },
+  { key: 'vitaminA', label: 'Vitamin A', unit: 'mcg', rda: 800, ul: 3000 },
+  { key: 'vitaminE', label: 'Vitamin E', unit: 'mg', rda: 12, ul: 540 },
+  { key: 'vitaminK', label: 'Vitamin K', unit: 'mcg', rda: 75 },
+  { key: 'coq10', label: 'CoQ10', unit: 'mg', rda: 100 },
+  { key: 'creatine', label: 'Creatine', unit: 'g', rda: 5 },
+]
+
+export const RDA_MAP: Record<string, RdaNutrientMeta> = Object.fromEntries(RDA_TABLE.map(x => [x.key, x]))
+
+export function categoryMetaOf(cat?: SupplementCategory): SupplementCategoryMeta {
+  return SUPPLEMENT_CATEGORIES.find(c => c.key === cat) || SUPPLEMENT_CATEGORIES[SUPPLEMENT_CATEGORIES.length - 1]!
+}
+
+export function detectSupplementCategory(text: string): SupplementCategory {
+  const s = String(text || '').toLowerCase()
+  if (/omega|fish oil|epa|dha|krill|오메가|피쉬오일|알티지|rtg/.test(s)) return 'omega3'
+  if (/vitamin\s*d|vit\s*d|d3|cholecalciferol|비타민\s*d|비타민디/.test(s)) return 'vitaminD'
+  if (/magnesium|glycinate|citrate|threonate|마그네슘/.test(s)) return 'magnesium'
+  if (/two[- ]per[- ]day|multi[- ]?vitamin|종합비타민|멀티비타민/.test(s)) return 'multivitamin'
+  if (/zinc|picolinate|아연/.test(s)) return 'zinc'
+  if (/vitamin\s*c|ascorbic|비타민\s*c|비타민씨/.test(s)) return 'vitaminC'
+  if (/b[- ]?complex|b12|folate|메틸코발라민|비타민\s*b|비타민비/.test(s)) return 'vitaminB'
+  if (/probiotic|lactobacillus|유산균|프로바이오틱/.test(s)) return 'probiotic'
+  if (/creatine|크레아틴/.test(s)) return 'creatine'
+  return 'other'
+}
+
+export function supplementIdentityKey(item: { name?: string; brand?: string }): string {
+  const norm = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '')
+  const n = norm(item.name)
+  const b = norm(item.brand)
+  return b && !n.includes(b) ? `${b}|${n}` : n
+}
+
+/* ---------- Inventory & Comparison CRUD ---------- */
+
+export function supplementInventoryOf(S: Partial<State> | null | undefined): SupplementInventoryItem[] {
+  if (!isMap(S?.supplementInventory)) return []
+  return Object.values(S.supplementInventory)
+    .filter((x): x is SupplementInventoryItem => !!x && typeof x === 'object' && !!x.name && !x.archived)
+    .sort((a, b) => (b._ts || 0) - (a._ts || 0))
+}
+
+export function supplementCompareOf(S: Partial<State> | null | undefined): SupplementCompareItem[] {
+  if (!isMap(S?.supplementCompare)) return []
+  return Object.values(S.supplementCompare)
+    .filter((x): x is SupplementCompareItem => !!x && typeof x === 'object' && !!x.name)
+    .sort((a, b) => {
+      const ca = supplementUnitCost(a) ?? Infinity
+      const cb = supplementUnitCost(b) ?? Infinity
+      return ca - cb
+    })
+}
+
+export function findMatchingSupplement(
+  S: Partial<State> | null | undefined,
+  candidate: { name?: string; brand?: string },
+): SupplementInventoryItem | null {
+  const key = supplementIdentityKey(candidate)
+  if (!key) return null
+  return supplementInventoryOf(S).find(it => supplementIdentityKey(it) === key) || null
+}
+
+export function saveSupplementItem(
+  s: Partial<State>,
+  input: Omit<SupplementInventoryItem, 'id' | '_ts'> & { id?: string; mergeDuplicate?: boolean },
+  now: number = Date.now(),
+): SupplementInventoryItem | null {
+  const name = String(input.name || '').trim().slice(0, 120)
+  if (!name) return null
+  if (!isMap(s.supplementInventory)) s.supplementInventory = {}
+
+  const countPerBottle = Math.max(1, Math.round(Number(input.countPerBottle) || Number(input.totalCount) || 60))
+  const bottleCount = Math.max(1, Math.round(Number(input.bottleCount) || 1))
+  const totalCount = Math.max(1, countPerBottle * bottleCount)
+  const servingCount = Math.max(0.5, Number(input.servingCount) || 1)
+  const category = input.category || detectSupplementCategory(`${input.brand || ''} ${name}`)
+
+  if (!input.id && input.mergeDuplicate !== false) {
+    const existing = findMatchingSupplement(s, { name, brand: input.brand })
+    if (existing) {
+      const prevBottles = Math.max(1, Math.round(Number(existing.bottleCount) || 1))
+      const prevPerBottle = Math.max(1, Math.round(Number(existing.countPerBottle) || Number(existing.totalCount) || countPerBottle))
+      const nextBottles = prevBottles + bottleCount
+      const merged: SupplementInventoryItem = {
+        ...existing,
+        bottleCount: nextBottles,
+        countPerBottle: prevPerBottle,
+        totalCount: prevPerBottle * nextBottles,
+        ...(input.price ? { price: Math.round(Number(input.price)) } : {}),
+        ...(input.nutrients?.length ? { nutrients: input.nutrients } : {}),
+        ...(input.primaryActiveAmount ? { primaryActiveAmount: Number(input.primaryActiveAmount) } : {}),
+        purchasedDate: input.purchasedDate || todayISO(),
+        _ts: now,
+      }
+      s.supplementInventory[existing.id] = merged
+      return merged
+    }
+  }
+
+  const id = input.id || 'supp:' + uid()
+  const prev = input.id ? s.supplementInventory[id] : undefined
+  const item: SupplementInventoryItem = {
+    ...(prev || {}),
+    id,
+    name,
+    ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
+    category,
+    countPerBottle,
+    bottleCount,
+    totalCount,
+    servingCount,
+    daysPerWeek: Math.max(1, Math.min(7, Math.round(Number(input.daysPerWeek) || 7))),
+    scheduleSlot: input.scheduleSlot || 'breakfast',
+    ...(input.timingNote ? { timingNote: String(input.timingNote).trim().slice(0, 80) } : {}),
+    ...(input.reminderTime ? { reminderTime: String(input.reminderTime).trim().slice(0, 5) } : {}),
+    ...(Array.isArray(input.nutrients) && input.nutrients.length ? { nutrients: input.nutrients } : {}),
+    ...(Number(input.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(input.primaryActiveAmount) } : {}),
+    ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
+    purchasedDate: input.purchasedDate || prev?.purchasedDate || todayISO(),
+    archived: false,
+    _ts: now,
+  }
+  s.supplementInventory[id] = item
+  return item
+}
+
+export function deleteSupplementItem(s: Partial<State>, id: string, now: number = Date.now()): void {
+  if (!isMap(s.supplementInventory) || !s.supplementInventory[id]) return
+  s.supplementInventory[id] = { id, archived: true, _ts: now }
+}
+
+export function saveSupplementCompare(
+  s: Partial<State>,
+  input: Omit<SupplementCompareItem, 'id' | '_ts'> & { id?: string },
+  now: number = Date.now(),
+): SupplementCompareItem | null {
+  const name = String(input.name || '').trim().slice(0, 120)
+  if (!name) return null
+  if (!isMap(s.supplementCompare)) s.supplementCompare = {}
+  const id = input.id || 'scmp:' + uid()
+  const item: SupplementCompareItem = {
+    id,
+    name,
+    ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
+    category: input.category || detectSupplementCategory(`${input.brand || ''} ${name}`),
+    totalCount: Math.max(1, Math.round(Number(input.totalCount) || 60)),
+    servingCount: Math.max(0.5, Number(input.servingCount) || 1),
+    ...(Number(input.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(input.primaryActiveAmount) } : {}),
+    ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
+    purchasedDate: input.purchasedDate || todayISO(),
+    _ts: now,
+  }
+  s.supplementCompare[id] = item
+  return item
+}
+
+export function deleteSupplementCompare(s: Partial<State>, id: string, now: number = Date.now()): void {
+  if (!isMap(s.supplementCompare) || !s.supplementCompare[id]) return
+  s.supplementCompare[id] = { id, _ts: now }
+}
+
+/* ---------- Daily Check-off & Stock Estimation ---------- */
+
+export function supplementDayOf(S: Partial<State> | null | undefined, iso: ISODate): SupplementDayLog {
+  const raw = isMap(S?.supplementDays) ? S.supplementDays[iso] : undefined
+  return {
+    taken: raw && isMap(raw.taken) ? { ...raw.taken } as Record<string, number> : {},
+    _ts: Number(raw?._ts) || 0,
+  }
+}
+
+export function toggleSupplementTaken(
+  s: Partial<State>,
+  iso: ISODate,
+  suppId: string,
+  now: number = Date.now(),
+): boolean {
+  if (!isMap(s.supplementDays)) s.supplementDays = {}
+  const cur = supplementDayOf(s, iso)
+  const taken = { ...(cur.taken || {}) }
+  const nextOn = !(Number(taken[suppId]) > 0)
+  if (nextOn) taken[suppId] = 1
+  else delete taken[suppId]
+  s.supplementDays[iso] = { taken, _ts: now }
+  return nextOn
+}
+
+export interface SupplementStockEstimate {
+  totalCount: number
+  consumedCount: number
+  remainingCount: number
+  remainingServings: number
+  daysLeft: number | null
+  pctRemaining: number
+}
+
+export function supplementStockEstimate(
+  S: Partial<State> | null | undefined,
+  item: SupplementInventoryItem,
+): SupplementStockEstimate {
+  const totalCount = Math.max(1, Number(item.totalCount) || Number(item.countPerBottle) || 60)
+  const servingCount = Math.max(0.5, Number(item.servingCount) || 1)
+  const purchasedDate = item.purchasedDate || '2000-01-01'
+
+  let loggedServings = 0
+  if (isMap(S?.supplementDays)) {
+    for (const [iso, day] of Object.entries(S.supplementDays)) {
+      if (iso < purchasedDate || !day || !isMap(day.taken)) continue
+      const n = Number(day.taken[item.id]) || 0
+      if (n > 0) loggedServings += n
+    }
+  }
+  const consumedCount = r1(loggedServings * servingCount)
+  const baseRemaining = item.calibratedRemainingCount != null
+    ? Number(item.calibratedRemainingCount)
+    : Math.max(0, totalCount - consumedCount)
+  const remainingCount = Math.max(0, r1(baseRemaining))
+  const remainingServings = Math.max(0, r1(remainingCount / servingCount))
+  const perDay = (servingCount * Math.max(1, Number(item.daysPerWeek) || 7)) / 7
+  const daysLeft = perDay > 0 ? Math.floor(remainingCount / perDay) : null
+  const pctRemaining = Math.max(0, Math.min(100, Math.round((remainingCount / totalCount) * 100)))
+  return { totalCount, consumedCount, remainingCount, remainingServings, daysLeft, pctRemaining }
+}
+
+/** Computes KRW per standard active unit (e.g. per 1,000mg EPA+DHA, per 1,000 IU Vit D, or per serving). */
+export function supplementUnitCost(item: {
+  category?: SupplementCategory
+  totalCount?: number
+  servingCount?: number
+  primaryActiveAmount?: number
+  price?: number
+}): number | null {
+  const price = Number(item.price)
+  const totalCount = Number(item.totalCount)
+  const servingCount = Math.max(0.5, Number(item.servingCount) || 1)
+  if (!(price > 0) || !(totalCount > 0)) return null
+  const servings = totalCount / servingCount
+  if (!(servings > 0)) return null
+  const meta = categoryMetaOf(item.category)
+  if (meta.unitDivisor === 1) {
+    return Math.round(price / servings)
+  }
+  const activePerServing = Number(item.primaryActiveAmount)
+  if (!(activePerServing > 0)) return Math.round(price / servings)
+  const totalActiveUnits = (servings * activePerServing) / meta.unitDivisor
+  if (!(totalActiveUnits > 0)) return null
+  return Math.round(price / totalActiveUnits)
+}
+
+export interface DailyNutrientProgress {
+  key: string
+  label: string
+  unit: string
+  amount: number
+  rda: number
+  ul?: number
+  pctRda: number
+  overUl: boolean
+}
+
+/** Aggregates today's checked-off supplements into RDA/UL progress bars. */
+export function dailyMicronutrientSummary(
+  S: Partial<State> | null | undefined,
+  iso: ISODate,
+): DailyNutrientProgress[] {
+  const inv = supplementInventoryOf(S)
+  const day = supplementDayOf(S, iso)
+  const totals: Record<string, number> = {}
+
+  for (const item of inv) {
+    const servings = Number(day.taken?.[item.id]) || 0
+    if (servings <= 0) continue
+    if (Array.isArray(item.nutrients) && item.nutrients.length) {
+      for (const n of item.nutrients) {
+        if (!n?.key || !(Number(n.amount) > 0)) continue
+        totals[n.key] = (totals[n.key] || 0) + Number(n.amount) * servings
+      }
+    } else if (item.primaryActiveAmount && item.primaryActiveAmount > 0) {
+      const cat = categoryMetaOf(item.category)
+      if (cat.nutrientKey) {
+        totals[cat.nutrientKey] = (totals[cat.nutrientKey] || 0) + item.primaryActiveAmount * servings
+      }
+    }
+  }
+
+  const list: DailyNutrientProgress[] = []
+  for (const [key, amt] of Object.entries(totals)) {
+    const meta = RDA_MAP[key]
+    if (!meta) continue
+    const amount = r1(amt)
+    const pctRda = Math.round((amount / meta.rda) * 100)
+    const overUl = meta.ul != null && amount > meta.ul
+    list.push({
+      key,
+      label: meta.label,
+      unit: meta.unit,
+      amount,
+      rda: meta.rda,
+      ...(meta.ul != null ? { ul: meta.ul } : {}),
+      pctRda,
+      overUl,
+    })
+  }
+  return list.sort((a, b) => (b.overUl ? 1 : 0) - (a.overUl ? 1 : 0) || b.pctRda - a.pctRda)
+}
+
+/* ---------- NIH DSLD Public Supplement Label API ---------- */
+
+export interface DsldSearchHit {
+  id: string
+  name: string
+  brand: string
+  category: SupplementCategory
+}
+
+/** Searches the free US NIH Dietary Supplement Label Database (200k+ overseas products). */
+export async function searchDsldSupplements(
+  query: string,
+  fetchFn: typeof fetch = nativeFetch as unknown as typeof fetch,
+): Promise<DsldSearchHit[]> {
+  const q = String(query || '').trim()
+  if (!q) return []
+  const url = `https://api.ods.od.nih.gov/dsld/v9/search-filter?q=${encodeURIComponent(q)}&size=12`
+  const r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(9000) })
+  if (!r.ok) throw new Error('dsld-http-' + r.status)
+  const body = (await r.json()) as { hits?: { _id?: string; _source?: { fullName?: string; brandName?: string } }[] }
+  const hits = Array.isArray(body?.hits) ? body.hits : []
+  return hits
+    .map(h => {
+      const id = String(h._id || '')
+      const name = String(h._source?.fullName || '').trim()
+      const brand = String(h._source?.brandName || '').trim()
+      if (!id || !name) return null
+      return { id, name, brand, category: detectSupplementCategory(`${brand} ${name}`) }
+    })
+    .filter((x): x is DsldSearchHit => !!x)
+}
+
+function mapDsldIngredientKey(name: string): string | null {
+  const s = name.toLowerCase()
+  if (/vitamin\s*d\b|cholecalciferol|ergocalciferol/.test(s)) return 'vitaminD'
+  if (/\bepa\b|\bdha\b|eicosapentaenoic|docosahexaenoic|omega[- ]?3/.test(s)) return 'epaDha'
+  if (/magnesium/.test(s)) return 'magnesium'
+  if (/\bzinc\b/.test(s)) return 'zinc'
+  if (/vitamin\s*c\b|ascorbic/.test(s)) return 'vitaminC'
+  if (/vitamin\s*b[- ]?12|cobalamin/.test(s)) return 'vitaminB12'
+  if (/vitamin\s*b[- ]?6|pyridox/.test(s)) return 'vitaminB6'
+  if (/folate|folic/.test(s)) return 'folate'
+  if (/\biron\b/.test(s)) return 'iron'
+  if (/calcium/.test(s)) return 'calcium'
+  if (/selenium/.test(s)) return 'selenium'
+  if (/vitamin\s*a\b|retinol|beta[- ]?carotene/.test(s)) return 'vitaminA'
+  if (/vitamin\s*e\b|tocopherol/.test(s)) return 'vitaminE'
+  if (/vitamin\s*k\b|menaquinone|phylloquinone/.test(s)) return 'vitaminK'
+  if (/coenzyme\s*q10|coq10|ubiquinol|ubiquinone/.test(s)) return 'coq10'
+  if (/creatine/.test(s)) return 'creatine'
+  return null
+}
+
+export interface ParsedSupplementDraft {
+  name?: string
+  brand?: string
+  category?: SupplementCategory
+  countPerBottle?: number
+  bottleCount?: number
+  servingCount?: number
+  primaryActiveAmount?: number
+  price?: number
+  nutrients?: SupplementNutrient[]
+}
+
+/** Fetches structured Supplement Facts from NIH DSLD v9 label endpoint. */
+export async function fetchDsldLabel(
+  dsldId: string,
+  fetchFn: typeof fetch = nativeFetch as unknown as typeof fetch,
+): Promise<ParsedSupplementDraft | null> {
+  const r = await fetchFn(`https://api.ods.od.nih.gov/dsld/v9/label/${encodeURIComponent(dsldId)}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout?.(9000),
+  })
+  if (!r.ok) return null
+  const data = (await r.json()) as {
+    fullName?: string
+    brandName?: string
+    netContents?: { quantity?: number }[]
+    servingSizes?: { minQuantity?: number }[]
+    ingredientRows?: { name?: string; quantity?: { quantity?: number; unit?: string }[] }[]
+  }
+  const name = String(data.fullName || '').trim()
+  const brand = String(data.brandName || '').trim()
+  const category = detectSupplementCategory(`${brand} ${name}`)
+  const countPerBottle = Math.round(Number(data.netContents?.[0]?.quantity) || 60)
+  const servingCount = Math.max(0.5, Number(data.servingSizes?.[0]?.minQuantity) || 1)
+
+  const acc: Record<string, number> = {}
+  for (const row of Array.isArray(data.ingredientRows) ? data.ingredientRows : []) {
+    const key = mapDsldIngredientKey(String(row.name || ''))
+    const q = row.quantity?.[0]
+    let amt = Number(q?.quantity)
+    const unit = String(q?.unit || '').toLowerCase()
+    if (!key || !(amt > 0)) continue
+    // Convert Vitamin D mcg -> IU (1 mcg = 40 IU)
+    if (key === 'vitaminD' && (unit === 'mcg' || unit === 'ug' || unit === 'µg')) amt = Math.round(amt * 40)
+    // Convert grams to mg for mg-based nutrients
+    if (RDA_MAP[key]?.unit === 'mg' && unit === 'g') amt = amt * 1000
+    acc[key] = (acc[key] || 0) + amt
+  }
+  const nutrients: SupplementNutrient[] = Object.entries(acc).map(([key, amount]) => ({
+    key,
+    amount: r1(amount),
+    unit: RDA_MAP[key]?.unit,
+  }))
+  const catMeta = categoryMetaOf(category)
+  const primaryActiveAmount = catMeta.nutrientKey ? acc[catMeta.nutrientKey] : undefined
+  return { name, brand, category, countPerBottle, bottleCount: 1, servingCount, primaryActiveAmount, nutrients }
+}
+
+/* ---------- Gemini BYOK Multi-Screenshot OCR ---------- */
+
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest']
+const SUPP_PROMPT = [
+  'Analyze these dietary supplement product / order / Supplement Facts screenshots together.',
+  'Return ONLY a single JSON object (no markdown) with optional keys:',
+  '{"name":string,"brand":string,"category":"omega3"|"vitaminD"|"magnesium"|"multivitamin"|"zinc"|"vitaminC"|"vitaminB"|"probiotic"|"creatine"|"other",',
+  '"countPerBottle":number,"bottleCount":number,"servingCount":number,"price":number,"primaryActiveAmount":number,',
+  '"nutrients":[{"key":"vitaminD"|"epaDha"|"magnesium"|"zinc"|"vitaminC"|"vitaminB12"|"vitaminB6"|"folate"|"iron"|"calcium"|"selenium"|"vitaminA"|"vitaminE"|"vitaminK"|"coq10"|"creatine","amount":number}]}.',
+  'Units: vitaminD in IU (1 mcg = 40 IU), epaDha/magnesium/zinc/vitaminC/vitaminB6/iron/calcium/vitaminE/coq10 in mg, vitaminB12/folate/selenium/vitaminA/vitaminK in mcg, creatine in g.',
+  'primaryActiveAmount is the main active dose per serving (e.g. combined EPA+DHA mg for omega3, IU for vitaminD, elemental mg for magnesium). Price in KRW. Omit unknown keys.',
+].join(' ')
+
+export async function parseSupplementImages(
+  files: File[],
+  opts: { geminiApiKey?: string; fetchFn?: typeof fetch } = {},
+): Promise<{ mode: 'ai' | 'unconfigured' | 'error'; parsed?: ParsedSupplementDraft; message?: string }> {
+  const fetchFn = opts.fetchFn || globalThis.fetch
+  const apiKey = (opts.geminiApiKey || (await getVisionApiKey()) || '').trim()
+  if (!apiKey) return { mode: 'unconfigured' }
+  if (!files.length) return { mode: 'error', message: 'no-files' }
+
+  const parts: Record<string, unknown>[] = [{ text: SUPP_PROMPT }]
+  for (const f of files.slice(0, 6)) {
+    const { base64, mimeType } = await fileToCompactBase64(f)
+    parts.push({ inline_data: { mime_type: mimeType, data: base64 } })
+  }
+
+  let lastError = 'network-error'
+  for (const model of GEMINI_MODELS) {
+    try {
+      const r = await fetchFn(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          }),
+        },
+      )
+      if (!r.ok) {
+        lastError = `HTTP ${r.status}`
+        if (r.status === 404 || r.status === 429) continue
+        return { mode: 'error', message: lastError }
+      }
+      const body = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+      const text = body?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('') || ''
+      let raw: Record<string, unknown> = {}
+      try { raw = JSON.parse(text) } catch {
+        const m = /\{[\s\S]*\}/.exec(text)
+        if (m) try { raw = JSON.parse(m[0]) } catch { raw = {} }
+      }
+      const nutrients: SupplementNutrient[] = []
+      if (Array.isArray(raw.nutrients)) {
+        for (const x of raw.nutrients) {
+          const k = String((x as { key?: string })?.key || '')
+          const amt = Number((x as { amount?: number })?.amount)
+          if (RDA_MAP[k] && amt > 0) nutrients.push({ key: k, amount: r1(amt), unit: RDA_MAP[k]!.unit })
+        }
+      }
+      const parsed: ParsedSupplementDraft = {
+        ...(raw.name ? { name: String(raw.name).trim() } : {}),
+        ...(raw.brand ? { brand: String(raw.brand).trim() } : {}),
+        ...(raw.category ? { category: raw.category as SupplementCategory } : {}),
+        ...(Number(raw.countPerBottle) > 0 ? { countPerBottle: Math.round(Number(raw.countPerBottle)) } : {}),
+        ...(Number(raw.bottleCount) > 0 ? { bottleCount: Math.round(Number(raw.bottleCount)) } : {}),
+        ...(Number(raw.servingCount) > 0 ? { servingCount: Number(raw.servingCount) } : {}),
+        ...(Number(raw.price) > 0 ? { price: Math.round(Number(raw.price)) } : {}),
+        ...(Number(raw.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(raw.primaryActiveAmount) } : {}),
+        ...(nutrients.length ? { nutrients } : {}),
+      }
+      return { mode: 'ai', parsed }
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'network-error'
+    }
+  }
+  return { mode: 'error', message: lastError }
+}
+
+/* ---------- Optional Native Local Notifications ---------- */
+
+const SUPP_NOTIF_BASE_ID = 74000
+
+/** Schedules repeating daily reminders on native Android/iOS for supplements that have `reminderTime` set. */
+export async function syncSupplementNotifications(S: Partial<State> | null | undefined): Promise<void> {
+  const cap = typeof window !== 'undefined' ? (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : null
+  if (!cap?.isNativePlatform?.()) return
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    const perm = await LocalNotifications.checkPermissions()
+    if (perm.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions()
+      if (req.display !== 'granted') return
+    }
+    // Cancel previously scheduled supplement reminders (IDs 74000..74099)
+    const pending = await LocalNotifications.getPending()
+    const ours = (pending.notifications || []).filter(n => n.id >= SUPP_NOTIF_BASE_ID && n.id < SUPP_NOTIF_BASE_ID + 100)
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(n => ({ id: n.id })) })
+
+    const byTime = new Map<string, string[]>()
+    for (const item of supplementInventoryOf(S)) {
+      if (!item.reminderTime || !/^\d{2}:\d{2}$/.test(item.reminderTime)) continue
+      const arr = byTime.get(item.reminderTime) || []
+      arr.push(item.name || '')
+      byTime.set(item.reminderTime, arr)
+    }
+    const notifications = [...byTime.entries()].slice(0, 20).map(([hhmm, names], idx) => {
+      const [h, m] = hhmm.split(':').map(Number)
+      return {
+        id: SUPP_NOTIF_BASE_ID + idx,
+        title: 'Botsboong Helper',
+        body: names.join(', '),
+        schedule: { on: { hour: h || 8, minute: m || 30 }, allowWhileIdle: true },
+      }
+    })
+    if (notifications.length) await LocalNotifications.schedule({ notifications })
+  } catch { /* ignore on unsupported platforms */ }
+}

@@ -10,15 +10,16 @@ import { t } from '../lib/i18n.js'
 import { dayTotals, slotTotals } from '../lib/nutrition/macros.ts'
 import { computeNutritionTarget } from '../lib/nutrition/tdee.ts'
 import {
-  MEAL_SLOTS, MEAL_SLOT_LABEL, WATER_STEP_ML, addWater, copyDayMeals,
-  dayOf, removeMealEntry, shiftISO, updateMealGrams,
+  MEAL_SLOT_LABEL, WATER_STEP_ML, addMealSlot, addWater, copyDayMeals,
+  dayOf, mealSlotsOf, moveMealSlot, removeMealEntry, removeMealSlot, shiftISO, updateMealGrams,
 } from '../lib/nutrition/diary.ts'
 import { FoodSearchSheet } from '../components/FoodSearchSheet.jsx'
 import { NutritionSettingsSheet } from '../components/NutritionSettingsSheet.jsx'
 import { ProteinInventoryTab } from '../components/ProteinInventoryTab.jsx'
 import { ProteinCompareTab } from '../components/ProteinCompareTab.jsx'
+import { SupplementsTab } from '../components/SupplementsTab.jsx'
 import Icon from '../components/Icon.jsx'
-import { Button, NumberField, Segmented } from '../components/ui.jsx'
+import { Button, NumberField, Segmented, TextField } from '../components/ui.jsx'
 import './Nutrition.css'
 
 const pct = (v, target) => {
@@ -39,7 +40,7 @@ function EditGramsSheet({ iso, entry, close }) {
       <h3>{entry.name}</h3>
       <label className="nut-field" style={{ marginBottom: 14 }}>
         <span>{t('Amount (g)')}</span>
-        <NumberField decimal value={grams} onChange={v => setGrams(v || 0)} />
+        <NumberField className="field" decimal value={grams} onChange={v => setGrams(v || 0)} />
       </label>
       <div className="row" style={{ gap: 8 }}>
         <Button variant="tinted" onClick={close} style={{ flex: 1 }}>{t('Cancel')}</Button>
@@ -55,8 +56,13 @@ export default function Nutrition() {
   const S = useStore(st => st.S)
   const [iso, setIso] = useState(todayISO())
   const [viewTab, setViewTab] = useState(params.get('tab') || 'diary')
+  const [editingSlots, setEditingSlots] = useState(false)
+  const [addingSlot, setAddingSlot] = useState(false)
+  const [newSlotName, setNewSlotName] = useState('')
 
   const day = dayOf(S, iso)
+  const slots = mealSlotsOf(S)
+  const slotTitle = sc => (sc.label ? sc.label : t(MEAL_SLOT_LABEL[sc.id] || sc.id))
   const totals = dayTotals(day)
   const target = computeNutritionTarget(S, iso)
   const left = target.kcal - totals.kcal
@@ -119,6 +125,7 @@ export default function Nutrition() {
             { value: 'diary', label: t('Diary') },
             { value: 'stock', label: t('Protein stock') },
             { value: 'compare', label: t('Value compare') },
+            { value: 'supps', label: t('Supplements') },
           ]}
         />
       </div>
@@ -127,6 +134,8 @@ export default function Nutrition() {
         <ProteinInventoryTab iso={iso} />
       ) : viewTab === 'compare' ? (
         <ProteinCompareTab />
+      ) : viewTab === 'supps' ? (
+        <SupplementsTab iso={iso} />
       ) : (
         <>
       <div className="card">
@@ -220,21 +229,88 @@ export default function Nutrition() {
         </div>
       </div>
 
-      {MEAL_SLOTS.map(slot => {
+      <div className="row between" style={{ marginBottom: 8, gap: 6 }}>
+        <Button size="sm" variant="ghost" icon="plus" onClick={() => setAddingSlot(v => !v)}>
+          {t('Add snack')}
+        </Button>
+        <Button size="sm" variant={editingSlots ? 'tinted' : 'ghost'} onClick={() => setEditingSlots(v => !v)}>
+          {editingSlots ? t('Done') : t('Reorder')}
+        </Button>
+      </div>
+
+      {addingSlot && (
+        <div className="card" style={{ padding: '10px 12px' }}>
+          <div className="row" style={{ gap: 6 }}>
+            <TextField
+              value={newSlotName}
+              onChange={e => setNewSlotName(e.target.value)}
+              placeholder={t('e.g. Snack 2, Pre-workout')}
+              style={{ flex: 1 }}
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                useStore.getState().update(s => { addMealSlot(s, newSlotName) })
+                setNewSlotName('')
+                setAddingSlot(false)
+              }}
+            >
+              {t('Add')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {slots.map((sc, idx) => {
+        const slot = sc.id
         const entries = (day.entries || []).filter(e => e.slot === slot)
         const st = slotTotals(day, slot)
         return (
           <div className="card" key={slot}>
-            <div className="row between">
-              <div>
-                <div style={{ fontWeight: 600 }}>{t(MEAL_SLOT_LABEL[slot])}</div>
+            <div className="row between" style={{ gap: 6 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 600 }}>{slotTitle(sc)}</div>
                 <div className="small muted">
                   {st.kcal} kcal · P {st.protein}g · C {st.carbs}g · F {st.fat}g
                 </div>
               </div>
-              <Button size="sm" variant="tinted" icon="plus" onClick={() => openAdd(slot)}>
-                {t('Add')}
-              </Button>
+              {editingSlots ? (
+                <div className="row" style={{ gap: 4 }}>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label={t('Move up')}
+                    disabled={idx === 0}
+                    onClick={() => useStore.getState().update(s => { moveMealSlot(s, slot, -1) })}
+                  >
+                    <Icon name="chevronUp" />
+                  </button>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    aria-label={t('Move down')}
+                    disabled={idx === slots.length - 1}
+                    onClick={() => useStore.getState().update(s => { moveMealSlot(s, slot, 1) })}
+                  >
+                    <Icon name="chevronDown" />
+                  </button>
+                  {sc.custom && (
+                    <button
+                      type="button"
+                      className="iconbtn"
+                      aria-label={t('Delete')}
+                      onClick={() => useStore.getState().update(s => { removeMealSlot(s, slot) })}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <Button size="sm" variant="tinted" icon="plus" onClick={() => openAdd(slot)}>
+                  {t('Add')}
+                </Button>
+              )}
             </div>
 
             {entries.length > 0 && (

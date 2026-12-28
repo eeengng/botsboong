@@ -6,9 +6,9 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { scaleMacros } from '../lib/nutrition/macros.ts'
 import {
-  MEAL_SLOTS, MEAL_SLOT_LABEL, addMealEntry, customFoodsOf, deleteCustomFood,
-  deleteRecipe, favoriteFoodsOf, isFavoriteFood, recentFoodsOf, recipesOf,
-  recipeToFoodItem, saveCustomFood, saveRecipe, toggleFavoriteFood,
+  MEAL_SLOT_LABEL, addMealEntry, amountPresetsOf, customFoodsOf, deleteCustomFood,
+  deleteRecipe, favoriteFoodsOf, isFavoriteFood, mealSlotsOf, recentFoodsOf, recipesOf,
+  recipeToFoodItem, saveCustomFood, saveRecipe, setAmountPresets, toggleFavoriteFood,
 } from '../lib/nutrition/diary.ts'
 import { getVisionApiKey, proteinInventoryOf, proteinToFoodItem, setVisionApiKey } from '../lib/nutrition/protein.ts'
 import { getMfdsApiKey, lookupBarcode, parseFoodImages, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
@@ -33,6 +33,8 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [mfdsOpen, setMfdsOpen] = useState(false)
   const [hasMfdsKey, setHasMfdsKey] = useState(false)
   const [mfdsDraft, setMfdsDraft] = useState('')
+  const [editPresets, setEditPresets] = useState(false)
+  const [newPresetVal, setNewPresetVal] = useState(null)
 
   useEffect(() => {
     getMfdsApiKey().then(k => setHasMfdsKey(!!k)).catch(() => {})
@@ -274,8 +276,28 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
   if (picked) {
     const scaled = scaleMacros(picked.per100g, grams || 0)
-    const presetGrams = [...new Set([50, 100, picked.servingG || 100, 150, 200])].sort((a, b) => a - b)
+    const userPresets = amountPresetsOf(S)
+    const servingPreset = picked.servingG && picked.servingG > 0 ? Math.round(picked.servingG * 10) / 10 : null
+    const presetGrams = editPresets
+      ? userPresets
+      : [...new Set([...userPresets, ...(servingPreset ? [servingPreset] : [])])].sort((a, b) => a - b)
     const pickedFav = isFavoriteFood(S, picked)
+    const slots = mealSlotsOf(S)
+    const slotLabel = sc => (sc.label ? sc.label : t(MEAL_SLOT_LABEL[sc.id] || sc.id))
+
+    const removePreset = val => {
+      useStore.getState().update(s => {
+        setAmountPresets(s, userPresets.filter(g => g !== val))
+      })
+    }
+    const addPreset = () => {
+      const v = Math.round(Number(newPresetVal) * 10) / 10
+      if (!Number.isFinite(v) || v < 1 || v > 5000) return
+      useStore.getState().update(s => {
+        setAmountPresets(s, [...userPresets, v])
+      })
+      setNewPresetVal(null)
+    }
     return (
       <>
         <div className="row between" style={{ marginBottom: 8, gap: 6 }}>
@@ -289,31 +311,70 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
           >
             {pickedFav ? '★' : '☆'}
           </button>
-          <Button size="sm" variant="ghost" onClick={() => setPicked(null)}>{t('Back')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setPicked(null); setEditPresets(false) }}>{t('Back')}</Button>
         </div>
         {picked.brand && <div className="small muted" style={{ marginBottom: 10 }}>{picked.brand}</div>}
 
         <div className="nut-field" style={{ marginBottom: 10 }}>
           <span>{t('Meal')}</span>
-          <Segmented
-            of={t('Meal')}
-            value={slot}
-            onChange={setSlot}
-            options={MEAL_SLOTS.map(k => ({ value: k, label: t(MEAL_SLOT_LABEL[k]) }))}
-          />
+          {slots.length <= 4 ? (
+            <Segmented
+              of={t('Meal')}
+              value={slot}
+              onChange={setSlot}
+              options={slots.map(sc => ({ value: sc.id, label: slotLabel(sc) }))}
+            />
+          ) : (
+            <div className="nut-chips" style={{ marginTop: 2 }}>
+              {slots.map(sc => (
+                <button key={sc.id} type="button" className={'chip' + (slot === sc.id ? ' on' : '')} onClick={() => setSlot(sc.id)}>
+                  {slotLabel(sc)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <label className="nut-field">
           <span>{t('Amount (g)')}</span>
-          <NumberField decimal value={grams} onChange={v => setGrams(v || 0)} />
+          <NumberField className="field" decimal value={grams} onChange={v => setGrams(v || 0)} />
         </label>
-        <div className="nut-chips">
+        <div className="nut-chips" style={{ alignItems: 'center' }}>
           {presetGrams.map(g => (
-            <button key={g} type="button" className={'chip' + (grams === g ? ' on' : '')} onClick={() => setGrams(g)}>
-              {g}g
+            <button
+              key={g}
+              type="button"
+              className={'chip' + (!editPresets && grams === g ? ' on' : '')}
+              onClick={() => (editPresets ? removePreset(g) : setGrams(g))}
+              style={editPresets ? { borderColor: 'var(--red)', color: 'var(--red)' } : undefined}
+            >
+              {g}g{editPresets ? ' ×' : ''}
             </button>
           ))}
+          <button
+            type="button"
+            className={'chip' + (editPresets ? ' on' : '')}
+            onClick={() => setEditPresets(v => !v)}
+            aria-label={t('Edit')}
+            style={{ marginInlineStart: 'auto' }}
+          >
+            {editPresets ? t('Done') : t('Edit')}
+          </button>
         </div>
+        {editPresets && (
+          <div className="row" style={{ gap: 6, marginTop: 6 }}>
+            <NumberField
+              className="field"
+              nullable
+              decimal
+              value={newPresetVal}
+              onChange={setNewPresetVal}
+              placeholder={t('e.g. 30, 120, 250')}
+              style={{ flex: 1 }}
+            />
+            <Button size="sm" variant="primary" icon="plus" onClick={addPreset}>{t('Add')}</Button>
+          </div>
+        )}
 
         <div className="nut-macros" style={{ marginTop: 10 }}>
           <div className="nut-macro">

@@ -141,8 +141,14 @@ export interface Routine {
 /** 0 (Sunday) to 6, as Date#getDay. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
-/** Meal slot in the daily nutrition diary (lib/nutrition/diary.ts). */
-export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+/** Meal slot in the daily nutrition diary (lib/nutrition/diary.ts). Supports custom snack slots. */
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack' | (string & {})
+
+export interface MealSlotConfig {
+  id: string
+  label?: string
+  custom?: boolean
+}
 
 /** Provenance of a food item: Korean MFDS, Open Food Facts, USDA FDC, user-defined, or recipe. */
 export type FoodSource = 'kr' | 'off' | 'fdc' | 'custom' | 'recipe'
@@ -169,6 +175,10 @@ export interface FoodItem {
   source?: FoodSource
   /** Starred for instant 0ms access in FoodSearchSheet without searching. */
   favorite?: boolean
+  /** Custom meal slots order & extra snacks (lib/nutrition/diary.ts). */
+  mealSlots?: MealSlotConfig[]
+  /** Custom quick gram preset chips when logging food (lib/nutrition/diary.ts). */
+  amountPresets?: number[]
   _ts?: Millis
 }
 
@@ -198,6 +208,10 @@ export interface NutritionRecipe {
   name?: string
   servings?: number
   ingredients?: { foodId: string; name: string; grams: number; per100g: Macros }[]
+  /** Custom meal slots order & extra snacks (lib/nutrition/diary.ts). */
+  mealSlots?: MealSlotConfig[]
+  /** Custom quick gram preset chips when logging food (lib/nutrition/diary.ts). */
+  amountPresets?: number[]
   _ts?: Millis
 }
 
@@ -236,6 +250,10 @@ export interface ProteinInventoryItem {
   manualAdjustG?: number
   /** Optional archived flag once finished. */
   archived?: boolean
+  /** Custom meal slots order & extra snacks (lib/nutrition/diary.ts). */
+  mealSlots?: MealSlotConfig[]
+  /** Custom quick gram preset chips when logging food (lib/nutrition/diary.ts). */
+  amountPresets?: number[]
   _ts?: Millis
 }
 
@@ -255,10 +273,128 @@ export interface ProteinCompareItem {
   currency?: string
   purchasedDate?: ISODate
   note?: string
+  /** Custom meal slots order & extra snacks (lib/nutrition/diary.ts). */
+  mealSlots?: MealSlotConfig[]
+  /** Custom quick gram preset chips when logging food (lib/nutrition/diary.ts). */
+  amountPresets?: number[]
   _ts?: Millis
 }
 
-/** A daily body-composition snapshot (Xiaomi Mijia / InBody / manual, lib/body-comp.ts). */
+/** Supplement category for active-ingredient cost comparison & organization. */
+export type SupplementCategory =
+  | 'omega3'
+  | 'vitaminD'
+  | 'magnesium'
+  | 'multivitamin'
+  | 'zinc'
+  | 'vitaminC'
+  | 'vitaminB'
+  | 'probiotic'
+  | 'creatine'
+  | 'other'
+
+/** Time-of-day routine slot for supplement/meal scheduling. */
+export type ScheduleSlot = 'wake' | 'breakfast' | 'lunch' | 'workout' | 'dinner' | 'bedtime'
+
+export interface SupplementNutrient {
+  /** Canonical nutrient key matching RDA_TABLE (e.g. 'vitaminD', 'epaDha', 'magnesium', 'zinc'). */
+  key: string
+  /** Amount per single serving in the canonical unit (IU, mg, mcg). */
+  amount: number
+  unit?: string
+}
+
+export interface SupplementInventoryItem {
+  id: string
+  name?: string
+  brand?: string
+  category?: SupplementCategory
+  /** Number of capsules/tablets/softgels per bottle (e.g. 120). */
+  countPerBottle?: number
+  /** Number of bottles purchased/accumulated (e.g. 2). */
+  bottleCount?: number
+  /** Total units purchased (`countPerBottle * bottleCount`). */
+  totalCount?: number
+  /** Units taken per single serving (e.g. 2 capsules). */
+  servingCount?: number
+  /** Days between doses: 1 = daily, 2 = every other day, or fractional via weekly count. */
+  daysPerWeek?: number
+  /** Scheduled time-of-day slot(s). */
+  scheduleSlot?: ScheduleSlot
+  /** Optional absorption/timing hint (e.g. 'with meal', 'before bed'). */
+  timingNote?: string
+  /** Optional reminder time HH:MM (e.g. '08:30'). */
+  reminderTime?: string
+  /** Active ingredient amounts per serving (for RDA/UL tracking & unit-cost comparison). */
+  nutrients?: SupplementNutrient[]
+  /** Primary active amount per serving used for category cost comparison (e.g. EPA+DHA mg, Vit D IU). */
+  primaryActiveAmount?: number
+  /** Price paid for the purchase (KRW). */
+  price?: number
+  purchasedDate?: ISODate
+  /** Manual remaining count calibration. */
+  calibratedRemainingCount?: number
+  calibratedAt?: Millis
+  archived?: boolean
+  _ts: Millis
+}
+
+export interface SupplementCompareItem {
+  id: string
+  name?: string
+  brand?: string
+  category?: SupplementCategory
+  totalCount?: number
+  servingCount?: number
+  primaryActiveAmount?: number
+  price?: number
+  purchasedDate?: ISODate
+  url?: string
+  _ts: Millis
+}
+
+export interface SupplementDayLog {
+  /** Map of supplementId -> number of servings taken on this ISO date. */
+  taken?: Record<string, number>
+  _ts: Millis
+}
+
+export type InjectionSite = 'abdomen_l' | 'abdomen_r' | 'thigh_l' | 'thigh_r' | 'arm_l' | 'arm_r'
+
+export interface MedicationItem {
+  id: string
+  name?: string
+  /** Preset type: 'mounjaro' | 'wegovy' | 'custom'. */
+  preset?: 'mounjaro' | 'wegovy' | 'custom'
+  /** Current dose in mg (e.g. 2.5, 5.0, 0.25). */
+  currentDoseMg?: number
+  /** Interval in days (default 7 for weekly GLP-1). */
+  intervalDays?: number
+  /** Preferred reminder time HH:MM (e.g. '09:00'). */
+  reminderTime?: string
+  /** Remaining doses in current pen(s) / stock. */
+  remainingDoses?: number
+  /** Doses per pen (e.g. 4 for KwikPen / FlexTouch, 1 for single-dose pen). */
+  dosesPerPen?: number
+  /** Price per pen in KRW (optional cost tracking). */
+  pricePerPen?: number
+  archived?: boolean
+  _ts: Millis
+}
+
+export interface MedicationDoseLog {
+  id: string
+  medId?: string
+  d?: ISODate
+  doseMg?: number
+  site?: InjectionSite
+  /** Optional condition/side-effect tags (e.g. 'good', 'nausea', 'fatigue', 'strong_suppression'). */
+  tags?: string[]
+  note?: string
+  _ts: Millis
+}
+
+/** Daily body-composition snapshot (Xiaomi Mijia / InBody / manual, lib/body-comp.ts). */
 export interface BodyCompRecord {
   d: ISODate
   weight?: number
@@ -301,6 +437,16 @@ export interface State {
   proteinInventory?: Record<string, ProteinInventoryItem>
   /** Protein cost-per-20g comparison list keyed by id (lib/nutrition/protein.ts). */
   proteinCompare?: Record<string, ProteinCompareItem>
+  /** Supplement inventory keyed by id (lib/nutrition/supplements.ts). */
+  supplementInventory?: Record<string, SupplementInventoryItem>
+  /** Supplement cost comparison list keyed by id (lib/nutrition/supplements.ts). */
+  supplementCompare?: Record<string, SupplementCompareItem>
+  /** Daily supplement check-offs keyed by ISO date (lib/nutrition/supplements.ts). */
+  supplementDays?: Record<ISODate, SupplementDayLog>
+  /** Weekly/interval medications (e.g. Mounjaro, Wegovy) keyed by id (lib/nutrition/medications.ts). */
+  medications?: Record<string, MedicationItem>
+  /** Medication injection/dose logs keyed by id (lib/nutrition/medications.ts). */
+  medicationLogs?: Record<string, MedicationDoseLog>
   /** Daily body-composition snapshots keyed by ISO date (lib/body-comp.ts). */
   bodyComp?: Record<ISODate, BodyCompRecord>
   /** Nutrition goal & TDEE settings (lib/nutrition/tdee.ts). */

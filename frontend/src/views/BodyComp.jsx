@@ -12,6 +12,7 @@ import {
   parseBodyCompImage, upsertBodyComp, weeklyTrajectory, weightLossQuality,
 } from '../lib/body-comp.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
+import { medicationLogsOf, medicationsOf } from '../lib/nutrition/medications.ts'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from '../components/ui.jsx'
@@ -63,6 +64,8 @@ export default function BodyComp() {
   }, [])
 
   const records = useMemo(() => bodyCompRecordsOf(S), [S.bodyComp, S.bodyweight])
+  const medsById = useMemo(() => Object.fromEntries(medicationsOf(S).map(m => [m.id, m])), [S.medications])
+  const recentMedLogs = useMemo(() => medicationLogsOf(S).slice(0, 6), [S.medicationLogs])
   const quality = useMemo(() => weightLossQuality(records), [records])
   const weeks = useMemo(() => weeklyTrajectory(records), [records])
   const first = records[0] || null
@@ -434,6 +437,18 @@ export default function BodyComp() {
         ) : (
           <div className="small muted" style={{ padding: '16px 0', textAlign: 'center' }}>
             {t('Log at least two records for this metric to see the trend curve.')}
+          </div>
+        )}
+        {recentMedLogs.length > 0 && (
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--sep)' }}>
+            <div className="small dim" style={{ marginBottom: 4 }}>{t('Medication doses')}</div>
+            <div className="nut-chips">
+              {recentMedLogs.map(lg => (
+                <span key={lg.id} className="tag" style={{ background: 'var(--surface-2)', color: 'var(--blue)' }}>
+                  {String(lg.d || '').slice(5)} · {medsById[lg.medId]?.name || ''} {lg.doseMg}mg
+                </span>
+              ))}
+            </div>
           </div>
         )}
       </div>
