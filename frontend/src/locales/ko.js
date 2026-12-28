@@ -6522,5 +6522,6 @@ export default {
   "Treadmill running": "러닝머신 러닝",
   "Indoor cycling": "실내 사이클",
   "Rowing machine": "로잉 머신",
-  "Refresh": "새로고침"
+  "Refresh": "새로고침",
+  "Undid copied meals": "복사한 식단을 되돌렸습니다"
 }

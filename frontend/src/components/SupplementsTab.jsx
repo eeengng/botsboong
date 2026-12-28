@@ -512,7 +512,7 @@ export function SupplementsTab({ iso }) {
                   {!isCollapsed && items.map(item => {
                     const est = supplementStockEstimate(S, item)
                     const unitCost = supplementUnitCost(item)
-                    const low = est.pctRemaining <= 20
+                    const low = est.openBottlePct <= 20 && est.unopenedBottles === 0
                     return (
                       <div className="card" key={item.id}>
                         <div className="row between" style={{ marginBottom: 6, gap: 6 }}>
@@ -540,19 +540,26 @@ export function SupplementsTab({ iso }) {
                             </button>
                           </div>
                         </div>
-                        <div className="row between" style={{ marginBottom: 4 }}>
+                        <div className="row between" style={{ marginBottom: 4, gap: 6 }}>
                           <div>
                             <span style={{ fontSize: 'var(--fs-title3)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                              {est.remainingCount}
+                              {est.openBottleRemaining}
                             </span>
-                            <span className="small muted"> / {est.totalCount} {t('units')} ({est.pctRemaining}%)</span>
+                            <span className="small muted"> / {est.countPerBottle} {t('units')} ({est.openBottlePct}%)</span>
                           </div>
-                          <span className="small" style={{ color: low ? 'var(--orange)' : 'var(--label-2)', fontWeight: 600 }}>
-                            {est.daysLeft != null ? `D-${est.daysLeft} · ` : ''}{est.remainingServings} {t('servings')}
-                          </span>
+                          <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                            {est.unopenedBottles > 0 && (
+                              <span className="tag" style={{ background: 'color-mix(in srgb, var(--blue) 16%, var(--surface-2))', color: 'var(--blue)' }}>
+                                {t('+{0} unopened', String(est.unopenedBottles))}
+                              </span>
+                            )}
+                            <span className="small" style={{ color: low ? 'var(--orange)' : 'var(--label-2)', fontWeight: 600 }}>
+                              {est.daysLeft != null ? `D-${est.daysLeft}` : `${est.remainingServings} ${t('servings')}`}
+                            </span>
+                          </div>
                         </div>
                         <div className="nut-bar-track" aria-hidden="true">
-                          <div className="nut-bar-fill" style={{ width: est.pctRemaining + '%', background: low ? 'var(--orange)' : 'var(--teal)' }} />
+                          <div className="nut-bar-fill" style={{ width: est.openBottlePct + '%', background: low ? 'var(--orange)' : 'var(--teal)' }} />
                         </div>
                       </div>
                     )

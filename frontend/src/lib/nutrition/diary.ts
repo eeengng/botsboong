@@ -205,6 +205,37 @@ export function removeMealEntry(s: Partial<State>, iso: ISODate, entryId: string
   return true
 }
 
+/** Removes multiple logged meal entries by id from `iso` (e.g. undo Copy yesterday). Mutates draft `s`. */
+export function removeMealEntries(s: Partial<State>, iso: ISODate, entryIds: readonly string[], now: number = Date.now()): number {
+  if (!entryIds.length) return 0
+  const drop = new Set(entryIds)
+  const days = ensureDays(s)
+  const cur = dayOf(s, iso)
+  const next = cur.entries.filter(e => !drop.has(e.id))
+  const removed = cur.entries.length - next.length
+  if (removed <= 0) return 0
+  days[iso] = { ...cur, entries: next, _ts: now }
+  return removed
+}
+
+/** Copies entries from `fromIso` into `toIso` and returns the newly created entry IDs. Mutates draft `s`. */
+export function copyDayMealsIds(
+  s: Partial<State>,
+  fromIso: ISODate,
+  toIso: ISODate,
+  slot?: MealSlot,
+  now: number = Date.now(),
+): string[] {
+  if (!ISO.test(fromIso) || !ISO.test(toIso) || fromIso === toIso) return []
+  const src = dayOf(s, fromIso).entries.filter(e => !slot || e.slot === slot)
+  if (!src.length) return []
+  const days = ensureDays(s)
+  const dst = dayOf(s, toIso)
+  const copies: MealEntry[] = src.map((e, i) => ({ ...e, id: uid() + i, at: now }))
+  days[toIso] = { ...dst, entries: [...dst.entries, ...copies], _ts: now }
+  return copies.map(c => c.id)
+}
+
 /** Copies entries from `fromIso` into `toIso` (all slots or one specific slot). Mutates draft `s`. */
 export function copyDayMeals(
   s: Partial<State>,
@@ -213,14 +244,7 @@ export function copyDayMeals(
   slot?: MealSlot,
   now: number = Date.now(),
 ): number {
-  if (!ISO.test(fromIso) || !ISO.test(toIso) || fromIso === toIso) return 0
-  const src = dayOf(s, fromIso).entries.filter(e => !slot || e.slot === slot)
-  if (!src.length) return 0
-  const days = ensureDays(s)
-  const dst = dayOf(s, toIso)
-  const copies: MealEntry[] = src.map((e, i) => ({ ...e, id: uid() + i, at: now }))
-  days[toIso] = { ...dst, entries: [...dst.entries, ...copies], _ts: now }
-  return copies.length
+  return copyDayMealsIds(s, fromIso, toIso, slot, now).length
 }
 
 /** Increments or decrements water intake (ml) on `iso`. Mutates draft `s`. */

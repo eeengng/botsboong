@@ -88,12 +88,11 @@ function CardioHcSheetContent({ onPick, close }) {
             <button
               key={sess.id}
               type="button"
-              disabled={already}
               onClick={() => { onPick(sess); close() }}
               style={{
                 width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 12,
                 border: '1px solid var(--sep)', background: 'var(--surface-2)',
-                color: 'inherit', cursor: already ? 'default' : 'pointer', opacity: already ? 0.55 : 1,
+                color: 'inherit', cursor: 'pointer', opacity: already ? 0.78 : 1,
               }}
             >
               <div className="row between" style={{ marginBottom: 3, gap: 6 }}>

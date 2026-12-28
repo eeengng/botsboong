@@ -6532,5 +6532,6 @@ export default {
   "Treadmill running": "Treadmill running",
   "Indoor cycling": "Indoor cycling",
   "Rowing machine": "Rowing machine",
-  "Refresh": "Refresh"
+  "Refresh": "Refresh",
+  "Undid copied meals": "Undid copied meals"
 }

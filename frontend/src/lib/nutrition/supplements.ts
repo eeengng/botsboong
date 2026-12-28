@@ -267,8 +267,16 @@ export function toggleSupplementTaken(
 
 export interface SupplementStockEstimate {
   totalCount: number
+  countPerBottle: number
+  bottleCount: number
   consumedCount: number
   remainingCount: number
+  /** Remaining capsules/tablets in the currently open bottle (same per-tub model as protein stock). */
+  openBottleRemaining: number
+  /** Number of sealed/unopened spare bottles remaining. */
+  unopenedBottles: number
+  /** Remaining % of the currently open bottle. */
+  openBottlePct: number
   remainingServings: number
   daysLeft: number | null
   pctRemaining: number
@@ -278,7 +286,9 @@ export function supplementStockEstimate(
   S: Partial<State> | null | undefined,
   item: SupplementInventoryItem,
 ): SupplementStockEstimate {
-  const totalCount = Math.max(1, Number(item.totalCount) || Number(item.countPerBottle) || 60)
+  const bottleCount = Math.max(1, Math.round(Number(item.bottleCount) || 1))
+  const countPerBottle = Math.max(1, Math.round(Number(item.countPerBottle) || (Number(item.totalCount) || 60) / bottleCount))
+  const totalCount = Math.max(1, Number(item.totalCount) || countPerBottle * bottleCount)
   const servingCount = Math.max(0.5, Number(item.servingCount) || 1)
   const purchasedDate = item.purchasedDate || '2000-01-01'
 
@@ -295,11 +305,39 @@ export function supplementStockEstimate(
     ? Number(item.calibratedRemainingCount)
     : Math.max(0, totalCount - consumedCount)
   const remainingCount = Math.max(0, r1(baseRemaining))
-  const remainingServings = Math.max(0, r1(remainingCount / servingCount))
+
+  // Per-bottle breakdown: track the currently open bottle (e.g. 60/60) + unopened spare bottles (e.g. +3).
+  let unopenedBottles = 0
+  let openBottleRemaining = 0
+  if (remainingCount > 0) {
+    const fullBottles = Math.floor(remainingCount / countPerBottle)
+    const rem = r1(remainingCount - fullBottles * countPerBottle)
+    if (rem > 0) {
+      unopenedBottles = fullBottles
+      openBottleRemaining = rem
+    } else {
+      unopenedBottles = Math.max(0, fullBottles - 1)
+      openBottleRemaining = countPerBottle
+    }
+  }
+  const openBottlePct = Math.max(0, Math.min(100, Math.round((openBottleRemaining / countPerBottle) * 100)))
+  const remainingServings = Math.max(0, r1(openBottleRemaining / servingCount))
   const perDay = (servingCount * Math.max(1, Number(item.daysPerWeek) || 7)) / 7
   const daysLeft = perDay > 0 ? Math.floor(remainingCount / perDay) : null
   const pctRemaining = Math.max(0, Math.min(100, Math.round((remainingCount / totalCount) * 100)))
-  return { totalCount, consumedCount, remainingCount, remainingServings, daysLeft, pctRemaining }
+  return {
+    totalCount,
+    countPerBottle,
+    bottleCount,
+    consumedCount,
+    remainingCount,
+    openBottleRemaining,
+    unopenedBottles,
+    openBottlePct,
+    remainingServings,
+    daysLeft,
+    pctRemaining,
+  }
 }
 
 /** Computes KRW per standard active unit (e.g. per 1,000mg EPA+DHA, per 1,000 IU Vit D, or per serving). */

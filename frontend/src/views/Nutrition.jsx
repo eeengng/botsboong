@@ -1,7 +1,7 @@
 // Built-in Nutrition diary screen (/nutrition): opened from the Home Nutrition card.
 // Displays daily calorie & macro targets (integrated with openGym weight & workouts),
 // water intake, and four meal slots with MFDS + Open Food Facts search & barcode logging.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -10,8 +10,9 @@ import { t } from '../lib/i18n.js'
 import { dayTotals, slotTotals } from '../lib/nutrition/macros.ts'
 import { computeNutritionTarget } from '../lib/nutrition/tdee.ts'
 import {
-  MEAL_SLOT_LABEL, WATER_STEP_ML, addMealSlot, addWater, copyDayMeals,
-  dayOf, mealSlotsOf, moveMealSlot, removeMealEntry, removeMealSlot, shiftISO, updateMealGrams,
+  MEAL_SLOT_LABEL, WATER_STEP_ML, addMealSlot, addWater, copyDayMealsIds,
+  dayOf, mealSlotsOf, moveMealSlot, removeMealEntries, removeMealEntry, removeMealSlot,
+  shiftISO, updateMealGrams,
 } from '../lib/nutrition/diary.ts'
 import { FoodSearchSheet } from '../components/FoodSearchSheet.jsx'
 import { NutritionSettingsSheet } from '../components/NutritionSettingsSheet.jsx'
@@ -63,6 +64,30 @@ export default function Nutrition() {
   const [editingSlots, setEditingSlots] = useState(false)
   const [addingSlot, setAddingSlot] = useState(false)
   const [newSlotName, setNewSlotName] = useState('')
+  const [lastCopied, setLastCopied] = useState(null) // { iso, ids }
+  const touchRef = useRef(null)
+
+  const TAB_ORDER = ['diary', 'protein', 'supps']
+  const onTouchStart = e => {
+    if (e.touches?.length !== 1) return
+    const target = e.target
+    if (target?.closest?.('input, textarea, select, .nut-chips, .nut-thumb-strip')) return
+    const t0 = e.touches[0]
+    touchRef.current = { x: t0.clientX, y: t0.clientY }
+  }
+  const onTouchEnd = e => {
+    const start = touchRef.current
+    touchRef.current = null
+    if (!start || !e.changedTouches?.length) return
+    const t1 = e.changedTouches[0]
+    const dx = t1.clientX - start.x
+    const dy = t1.clientY - start.y
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return
+    const curIdx = TAB_ORDER.indexOf(viewTab)
+    if (curIdx < 0) return
+    const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1
+    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) setViewTab(TAB_ORDER[nextIdx])
+  }
 
   const day = useMemo(() => dayOf(S, iso), [S.nutritionDays, iso])
   const slots = useMemo(() => mealSlotsOf(S), [S.nutritionProfile])
@@ -96,15 +121,29 @@ export default function Nutrition() {
 
   const copyYesterday = () => {
     const prev = shiftISO(iso, -1)
-    let copied = 0
+    let ids = []
     useStore.getState().update(s => {
-      copied = copyDayMeals(s, prev, iso)
+      ids = copyDayMealsIds(s, prev, iso)
     })
-    useUI.getState().toast(copied > 0 ? t('Copied {0} items from yesterday', String(copied)) : t('Nothing logged yesterday'))
+    if (ids.length > 0) {
+      setLastCopied({ iso, ids })
+      useUI.getState().toast(t('Copied {0} items from yesterday', String(ids.length)))
+    } else {
+      useUI.getState().toast(t('Nothing logged yesterday'))
+    }
+  }
+
+  const undoCopyYesterday = () => {
+    if (!lastCopied || !lastCopied.ids?.length) return
+    useStore.getState().update(s => {
+      removeMealEntries(s, lastCopied.iso, lastCopied.ids)
+    })
+    setLastCopied(null)
+    useUI.getState().toast(t('Undid copied meals'))
   }
 
   return (
-    <div className="narrow">
+    <div className="narrow" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="hdr">
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="iconbtn" onClick={() => nav('/home')} aria-label={t('Back')}>
@@ -241,6 +280,12 @@ export default function Nutrition() {
             {t('Copy yesterday')}
           </Button>
         </div>
+        {lastCopied && lastCopied.iso === iso && (
+          <div className="row between" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2)', gap: 8 }}>
+            <span className="small muted">{t('Copied {0} items from yesterday', String(lastCopied.ids.length))}</span>
+            <Button size="xs" variant="tinted" onClick={undoCopyYesterday}>{t('Undo')}</Button>
+          </div>
+        )}
       </div>
 
       <div className="row between" style={{ marginBottom: 8, gap: 6 }}>
