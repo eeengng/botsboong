@@ -407,6 +407,11 @@
          run from Strava or the watch, a padel match), shown as activities in the calendar and
          the recovery map. Foreground only, the last 30 days. -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <!-- Cardio telemetry (Galaxy Fit / Samsung Health via Health Connect): distance, speed, calories. -->
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_SPEED" />
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
 
     <!-- Gym reminder (#614), off until switched on in Settings: where the phone is, for "I'm at
          the gym right now" and to watch the gyms the user added with the platform's proximity

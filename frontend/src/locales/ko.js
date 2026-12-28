@@ -6505,5 +6505,12 @@ export default {
   "Copper": "구리",
   "Manganese": "망간",
   "Chromium": "크롬",
-  "Molybdenum": "몰리브덴"
+  "Molybdenum": "몰리브덴",
+  "Cardio sync test (48h)": "유산소 데이터 테스트 조회 (48시간)",
+  "Checks what Galaxy Fit / Samsung Health wrote to Health Connect in the last 48 hours.": "최근 48시간 동안 갤럭시 핏 / 삼성 헬스가 헬스 커넥트에 기록한 유산소 데이터를 확인합니다.",
+  "Read cardio sessions (48h)": "최근 48시간 유산소 조회",
+  "Copy JSON": "JSON 복사",
+  "No external exercise sessions found in the last 48 hours.": "최근 48시간 내 외부 앱 운동 기록이 없습니다.",
+  "Checking...": "조회 중...",
+  "Permissions": "권한 상태"
 }

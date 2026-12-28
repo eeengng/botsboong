@@ -18,6 +18,10 @@ import androidx.health.connect.client.records.BodyWaterMassRecord;
 import androidx.health.connect.client.records.LeanBodyMassRecord;
 import androidx.health.connect.client.records.ExerciseSessionRecord;
 import androidx.health.connect.client.records.HeartRateRecord;
+import androidx.health.connect.client.records.DistanceRecord;
+import androidx.health.connect.client.records.SpeedRecord;
+import androidx.health.connect.client.records.StepsCadenceRecord;
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord;
 import androidx.health.connect.client.records.Record;
 import androidx.health.connect.client.records.WeightRecord;
 import androidx.health.connect.client.records.SleepSessionRecord;
@@ -118,6 +122,10 @@ public class HealthConnectPlugin extends Plugin {
     private static final String READ_STEPS = "android.permission.health.READ_STEPS";
     // Sport (v1.4.5, gm-hooks): other apps' exercise sessions, read as activities (lib/activities.js).
     private static final String READ_EXERCISE = "android.permission.health.READ_EXERCISE";
+    private static final String READ_DISTANCE = "android.permission.health.READ_DISTANCE";
+    private static final String READ_SPEED = "android.permission.health.READ_SPEED";
+    private static final String READ_TOTAL_CALORIES = "android.permission.health.READ_TOTAL_CALORIES_BURNED";
+    private static final String READ_ACTIVE_CALORIES = "android.permission.health.READ_ACTIVE_CALORIES_BURNED";
     // Records per page when reading, and pages at most: a few hours of heart rate fit easily.
     private static final int PAGE = 1000;
     private static final int MAX_PAGES = 50;
@@ -591,6 +599,148 @@ public class HealthConnectPlugin extends Plugin {
                 }
                 JSObject out = new JSObject();
                 out.put("records", records);
+                call.resolve(out);
+            } catch (SecurityException e) {
+                call.reject(e.getMessage(), "permission");
+            } catch (Throwable e) {
+                call.reject(String.valueOf(e.getMessage()), "failed");
+            }
+        });
+    }
+
+    /**
+     * Reads external exercise sessions since `since` along with per-session cardio telemetry:
+     * heart rate (avg/max/samples), distance (km), speed (avg/max km/h), cadence (StepsCadenceRecord
+     * avg spm + StepsRecord fallback steps/min), and calories (total/active kcal).
+     * Excludes this app's own written sessions to prevent self-duplication.
+     */
+    @PluginMethod
+    public void readCardioSessions(PluginCall call) {
+        if (!"available".equals(sdkStatus())) {
+            call.reject("Health Connect is not available", "unavailable");
+            return;
+        }
+        Long sinceArg = millis(call, "since");
+        long since = sinceArg != null ? sinceArg : (System.currentTimeMillis() - 48L * 3600_000L);
+        worker.execute(() -> {
+            try {
+                Set<String> got = granted();
+                String ownPkg = getContext().getPackageName();
+                JSObject perms = new JSObject();
+                perms.put("exercise", got.contains(READ_EXERCISE));
+                perms.put("heartRate", got.contains(READ_HEART_RATE));
+                perms.put("distance", got.contains(READ_DISTANCE));
+                perms.put("speed", got.contains(READ_SPEED));
+                perms.put("steps", got.contains(READ_STEPS));
+                perms.put("totalCalories", got.contains(READ_TOTAL_CALORIES));
+                perms.put("activeCalories", got.contains(READ_ACTIVE_CALORIES));
+
+                JSArray sessions = new JSArray();
+                if (got.contains(READ_EXERCISE)) {
+                    for (ExerciseSessionRecord r : read(ExerciseSessionRecord.class, TimeRangeFilter.after(Instant.ofEpochMilli(since)))) {
+                        Metadata m = r.getMetadata();
+                        String origin = m.getDataOrigin().getPackageName();
+                        if (ownPkg != null && ownPkg.equals(origin)) continue;
+
+                        Instant sTime = r.getStartTime();
+                        Instant eTime = r.getEndTime();
+                        long sMs = sTime.toEpochMilli();
+                        long eMs = eTime.toEpochMilli();
+                        double durMin = Math.max(0.1, (eMs - sMs) / 60000.0);
+                        TimeRangeFilter win = TimeRangeFilter.between(sTime, eTime);
+
+                        JSObject o = new JSObject();
+                        o.put("id", m.getId());
+                        o.put("exerciseType", r.getExerciseType());
+                        o.put("sport", HealthRead.sportName(r.getExerciseType()));
+                        o.put("start", sMs);
+                        o.put("end", eMs);
+                        o.put("durationMin", Math.round(durMin * 10.0) / 10.0);
+                        if (r.getTitle() != null) o.put("title", r.getTitle());
+                        o.put("origin", origin);
+
+                        if (got.contains(READ_HEART_RATE)) {
+                            try {
+                                List<long[]> hrs = HealthRead.samples(read(HeartRateRecord.class, win), sMs, eMs);
+                                o.put("hrSamples", hrs.size());
+                                if (!hrs.isEmpty()) {
+                                    long sum = 0, max = 0;
+                                    for (long[] p : hrs) { sum += p[1]; if (p[1] > max) max = p[1]; }
+                                    o.put("hrAvg", Math.round((double) sum / hrs.size()));
+                                    o.put("hrMax", max);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        if (got.contains(READ_DISTANCE)) {
+                            try {
+                                double meters = 0;
+                                for (DistanceRecord d : read(DistanceRecord.class, win)) meters += d.getDistance().getMeters();
+                                if (meters > 0) o.put("distanceKm", Math.round((meters / 1000.0) * 100.0) / 100.0);
+                            } catch (Throwable ignored) {}
+                        }
+                        if (got.contains(READ_SPEED)) {
+                            try {
+                                double sumKmh = 0, maxKmh = 0;
+                                int cnt = 0;
+                                for (SpeedRecord sp : read(SpeedRecord.class, win)) {
+                                    for (SpeedRecord.Sample smp : sp.getSamples()) {
+                                        double kmh = smp.getSpeed().getKilometersPerHour();
+                                        if (kmh > 0 && kmh < 120) {
+                                            sumKmh += kmh;
+                                            if (kmh > maxKmh) maxKmh = kmh;
+                                            cnt++;
+                                        }
+                                    }
+                                }
+                                o.put("speedSamples", cnt);
+                                if (cnt > 0) {
+                                    o.put("speedAvgKmh", Math.round((sumKmh / cnt) * 10.0) / 10.0);
+                                    o.put("speedMaxKmh", Math.round(maxKmh * 10.0) / 10.0);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        if (got.contains(READ_STEPS)) {
+                            try {
+                                double sumC = 0;
+                                int cCnt = 0;
+                                for (StepsCadenceRecord sc : read(StepsCadenceRecord.class, win)) {
+                                    for (StepsCadenceRecord.Sample smp : sc.getSamples()) {
+                                        double rate = smp.getRate();
+                                        if (rate > 0 && rate < 300) { sumC += rate; cCnt++; }
+                                    }
+                                }
+                                o.put("cadenceSamples", cCnt);
+                                if (cCnt > 0) o.put("cadenceAvgSpm", Math.round(sumC / cCnt));
+                            } catch (Throwable ignored) {}
+                            try {
+                                long steps = 0;
+                                for (StepsRecord st : read(StepsRecord.class, win)) steps += st.getCount();
+                                if (steps > 0) {
+                                    o.put("stepsTotal", steps);
+                                    o.put("stepsPerMin", Math.round(steps / durMin));
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        if (got.contains(READ_TOTAL_CALORIES)) {
+                            try {
+                                double kcal = 0;
+                                for (TotalCaloriesBurnedRecord c : read(TotalCaloriesBurnedRecord.class, win)) kcal += c.getEnergy().getKilocalories();
+                                if (kcal > 0) o.put("totalKcal", Math.round(kcal));
+                            } catch (Throwable ignored) {}
+                        }
+                        if (got.contains(READ_ACTIVE_CALORIES)) {
+                            try {
+                                double kcal = 0;
+                                for (ActiveCaloriesBurnedRecord c : read(ActiveCaloriesBurnedRecord.class, win)) kcal += c.getEnergy().getKilocalories();
+                                if (kcal > 0) o.put("activeKcal", Math.round(kcal));
+                            } catch (Throwable ignored) {}
+                        }
+                        sessions.put(o);
+                    }
+                }
+                JSObject out = new JSObject();
+                out.put("granted", perms);
+                out.put("sessions", sessions);
                 call.resolve(out);
             } catch (SecurityException e) {
                 call.reject(e.getMessage(), "permission");

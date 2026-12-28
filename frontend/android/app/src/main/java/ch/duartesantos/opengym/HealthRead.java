@@ -82,7 +82,8 @@ final class HealthRead {
     /** Every JS name readPermission knows, in a fixed order. */
     static final String[] READ_NAMES = {
         "heartRate", "weight", "bodyFat", "leanMass", "boneMass", "bodyWater", "bmr",
-        "sleep", "restingHeartRate", "hrv", "steps", "exercise", "history",
+        "sleep", "restingHeartRate", "hrv", "steps", "exercise",
+        "distance", "speed", "totalCalories", "activeCalories", "history",
     };
 
     /**
@@ -123,6 +124,11 @@ final class HealthRead {
             case "steps": return "android.permission.health.READ_STEPS";
             // Sport (v1.4.5, gm-hooks): other apps' exercise sessions, as activities.
             case "exercise": return "android.permission.health.READ_EXERCISE";
+            // Cardio telemetry (v1.6.2): distance, speed, calories alongside exercise sessions.
+            case "distance": return "android.permission.health.READ_DISTANCE";
+            case "speed": return "android.permission.health.READ_SPEED";
+            case "totalCalories": return "android.permission.health.READ_TOTAL_CALORIES_BURNED";
+            case "activeCalories": return "android.permission.health.READ_ACTIVE_CALORIES_BURNED";
             // Not a data type: data older than 30 days before the first grant (#801).
             case "history": return "android.permission.health.READ_HEALTH_DATA_HISTORY";
             default: return null;

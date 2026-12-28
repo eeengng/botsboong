@@ -2205,10 +2205,81 @@ const HEALTH_COPY = {
 
 // Settings → Integrations → Apple Health / Health Connect. On a phone without the store, a line
 // that says so instead of an empty page.
+function CardioHcDiagnostic({ toast }) {
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState(null)
+  const [err, setErr] = useState('')
+
+  const runTest = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const { registerPlugin } = await import('@capacitor/core')
+      const HC = registerPlugin('HealthConnect')
+      await HC.requestPermissions({
+        read: ['exercise', 'heartRate', 'distance', 'speed', 'steps', 'totalCalories', 'activeCalories'],
+        write: [],
+      })
+      const out = await HC.readCardioSessions({ since: Date.now() - 48 * 3600 * 1000 })
+      setRes(out)
+    } catch (e) {
+      setErr(String(e?.message || e || 'error'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyJson = async () => {
+    if (!res) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(res, null, 2))
+      toast?.(t('Copied'))
+    } catch { /* ignore */ }
+  }
+
+  return (
+    <Section title={t('Cardio sync test (48h)')} footer={t('Checks what Galaxy Fit / Samsung Health wrote to Health Connect in the last 48 hours.')}>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <Button size="sm" variant="primary" disabled={busy} onClick={runTest} style={{ flex: 1 }}>
+            {busy ? t('Checking...') : t('Read cardio sessions (48h)')}
+          </Button>
+          {res && <Button size="sm" variant="tinted" onClick={copyJson}>{t('Copy JSON')}</Button>}
+        </div>
+        {err && <div className="small" style={{ color: 'var(--red)' }}>{err}</div>}
+        {res && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="small muted">
+              {t('Permissions')}: {Object.entries(res.granted || {}).map(([k, v]) => `${k}:${v ? 'OK' : 'NO'}`).join(' · ')}
+            </div>
+            {(!res.sessions || !res.sessions.length) ? (
+              <div className="small muted">{t('No external exercise sessions found in the last 48 hours.')}</div>
+            ) : res.sessions.map((s, idx) => (
+              <div key={s.id || idx} style={{ padding: 8, borderRadius: 10, background: 'var(--surface-2)', fontSize: 12, lineHeight: 1.5 }}>
+                <div><b>{s.title || s.sport}</b> ({s.sport} / type {s.exerciseType})</div>
+                <div className="muted">{new Date(s.start).toLocaleString()} · {s.durationMin} min · {s.origin}</div>
+                <div>
+                  {s.distanceKm != null ? `📏 ${s.distanceKm} km · ` : ''}
+                  {s.speedAvgKmh != null ? `⚡ ${s.speedAvgKmh} km/h (max ${s.speedMaxKmh}) · ` : ''}
+                  {s.hrAvg != null ? `❤️ ${s.hrAvg} bpm (max ${s.hrMax}, n=${s.hrSamples}) · ` : ''}
+                  {s.cadenceAvgSpm != null ? `👟 ${s.cadenceAvgSpm} spm (n=${s.cadenceSamples}) · ` : ''}
+                  {s.stepsPerMin != null ? `👣 ${s.stepsPerMin} spm (${s.stepsTotal} steps) · ` : ''}
+                  {s.totalKcal != null ? `🔥 ${s.totalKcal} kcal` : s.activeKcal != null ? `🔥 ${s.activeKcal} kcal` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
+
 function HealthPage({ S, toast, android }) {
   if (!MOBILE) return <Section><Row icon="info" iconTint="var(--grey)" title={t('This lives in the openGym phone app.')} /></Section>
   return <>
     <HealthConnectCard S={S} toast={toast} android={android} page />
+    {android && <CardioHcDiagnostic toast={toast} />}
     <p className="sect-f">{t('Your watch or scale writes here too? Garmin, COROS, Fitbit, Withings, Oura and friends reach openGym this way.')}</p>
   </>
 }

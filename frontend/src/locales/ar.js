@@ -6560,5 +6560,12 @@ export default {
   "Copper": "Copper",
   "Manganese": "Manganese",
   "Chromium": "Chromium",
-  "Molybdenum": "Molybdenum"
+  "Molybdenum": "Molybdenum",
+  "Cardio sync test (48h)": "Cardio sync test (48h)",
+  "Checks what Galaxy Fit / Samsung Health wrote to Health Connect in the last 48 hours.": "Checks what Galaxy Fit / Samsung Health wrote to Health Connect in the last 48 hours.",
+  "Read cardio sessions (48h)": "Read cardio sessions (48h)",
+  "Copy JSON": "Copy JSON",
+  "No external exercise sessions found in the last 48 hours.": "No external exercise sessions found in the last 48 hours.",
+  "Checking...": "Checking...",
+  "Permissions": "Permissions"
 }
