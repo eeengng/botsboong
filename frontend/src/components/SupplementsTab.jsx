@@ -253,48 +253,10 @@ export function SupplementsTab({ iso }) {
 
       {sub === 'schedule' && (
         <>
-          {/* 1. Daily Micronutrient RDA / UL Gauge */}
-          {rdaList.length > 0 && (
-            <div className="card">
-              <div className="row between" style={{ marginBottom: 8 }}>
-                <span style={{ fontWeight: 600 }}>{t('Daily micronutrient intake')}</span>
-                <span className="small dim">{t('RDA / UL')}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {rdaList.map(r => (
-                  <div key={r.key}>
-                    <div className="row between small" style={{ marginBottom: 3 }}>
-                      <span style={{ fontWeight: 600 }}>
-                        {t(r.label)}
-                        {r.overUl && (
-                          <span className="tag" style={{ marginLeft: 6, color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 15%, transparent)' }}>
-                            {t('Over UL')}
-                          </span>
-                        )}
-                      </span>
-                      <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                        {r.amount}{r.unit} / {r.rda}{r.unit} ({r.pctRda}%)
-                      </span>
-                    </div>
-                    <div className="nut-macro-track">
-                      <div
-                        className="nut-bar-fill"
-                        style={{
-                          width: Math.min(100, r.pctRda) + '%',
-                          background: r.overUl ? 'var(--red)' : r.pctRda >= 100 ? 'var(--green)' : 'var(--blue)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 2. Daily Supplement Schedule Checklist */}
+          {/* 1. Daily Supplement Schedule Checklist (always stays anchored at top) */}
           <div className="card">
-            <div className="row between" style={{ marginBottom: 8 }}>
-              <div>
+            <div className="row between" style={{ marginBottom: 8, gap: 8 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>{t('Supplement schedule')}</div>
                 <div className="small muted">{t('Tap to check off — auto-deducts stock.')}</div>
               </div>
@@ -357,6 +319,7 @@ export function SupplementsTab({ iso }) {
                                   border: 'none',
                                   cursor: 'pointer',
                                   flexShrink: 0,
+                                  whiteSpace: 'nowrap',
                                 }}
                               >
                                 {checked ? '✓ ' + t('Taken') : t('Take')}
@@ -387,10 +350,10 @@ export function SupplementsTab({ iso }) {
             )}
           </div>
 
-          {/* 3. GLP-1 / Weekly Medication Schedule (Mounjaro, Wegovy, etc.) */}
+          {/* 2. GLP-1 / Weekly Medication Schedule (Mounjaro, Wegovy, etc.) */}
           <div className="card">
-            <div className="row between" style={{ marginBottom: 8 }}>
-              <div>
+            <div className="row between" style={{ marginBottom: 8, gap: 8 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>{t('Medication schedule (GLP-1)')}</div>
                 <div className="small muted">{t('Track weekly doses, site rotation & pen stock.')}</div>
               </div>
@@ -412,7 +375,7 @@ export function SupplementsTab({ iso }) {
                   return (
                     <div key={m.id} style={{ padding: 10, borderRadius: 12, background: 'var(--surface-2)', border: '1px solid var(--sep)' }}>
                       <div className="row between" style={{ gap: 6, marginBottom: 6 }}>
-                        <div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontWeight: 700 }}>{m.name} · {m.currentDoseMg} mg</div>
                           <div className="small muted">
                             {t('Next')}: <b>{info.nextDate}</b> ({info.daysUntil <= 0 ? t('Due today') : `D-${info.daysUntil}`})
@@ -472,6 +435,44 @@ export function SupplementsTab({ iso }) {
               </div>
             )}
           </div>
+
+          {/* 3. Daily Micronutrient RDA / UL Gauge (placed below schedule so toggling never shifts buttons) */}
+          {rdaList.length > 0 && (
+            <div className="card">
+              <div className="row between" style={{ marginBottom: 8 }}>
+                <span style={{ fontWeight: 600 }}>{t('Daily micronutrient intake')}</span>
+                <span className="small dim">{t('RDA / UL')}</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {rdaList.map(r => (
+                  <div key={r.key}>
+                    <div className="row between small" style={{ marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600 }}>
+                        {t(r.label)}
+                        {r.overUl && (
+                          <span className="tag" style={{ marginLeft: 6, color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 15%, transparent)' }}>
+                            {t('Over UL')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {r.amount}{r.unit} / {r.rda}{r.unit} ({r.pctRda}%)
+                      </span>
+                    </div>
+                    <div className="nut-macro-track">
+                      <div
+                        className="nut-bar-fill"
+                        style={{
+                          width: Math.min(100, r.pctRda) + '%',
+                          background: r.overUl ? 'var(--red)' : r.pctRda >= 100 ? 'var(--green)' : 'var(--blue)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 

@@ -95,6 +95,9 @@ import { setNoteOf } from '../lib/set-notes.js'
 import { SET_TAGS, setTagOf, setTagName, withSetTag } from '../lib/set-tags.js'
 import { isOn } from '../lib/modules.js'
 import CardioEffortChip from '../components/CardioEffortChip.jsx'
+import { CardioTelemetryStrip, openCardioHcSheet } from '../components/CardioHcSheet.jsx'
+import { applyHcSessionToSet } from '../lib/cardio-hc.ts'
+import { isAndroid } from '../lib/mobile.js'
 import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } from '../components/Tempo.jsx'
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
@@ -1018,6 +1021,26 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       {/* The plan is the quiet first item of the tag row, so plan and pills share one wrapping line. */}
       {planLine}
       {cardio && <span className="tag acc"><Icon name="figureRun" />{t('Cardio')}</span>}
+      {cardio && isAndroid() && (
+        <Button
+          size="xs"
+          variant="tinted"
+          icon="heart"
+          onClick={() => openCardioHcSheet(sess => {
+            update(s => {
+              const e = s.active?.entries?.[entryIdx]
+              if (!e || !Array.isArray(e.sets)) return
+              const openIdx = e.sets.findIndex(st => !st.hcSessionId && !st.done)
+              const target = openIdx >= 0 ? openIdx : (e.sets.length ? e.sets.length - 1 : -1)
+              if (target >= 0) e.sets[target] = applyHcSessionToSet(e.sets[target], sess)
+              else e.sets.push(applyHcSessionToSet({}, sess))
+            })
+            useUI.getState().toast(t('Imported from Health Connect'))
+          })}
+        >
+          {t('Import HC')}
+        </Button>
+      )}
       {/* A unilateral exercise is logged per side directly (the L/R rows below for reps, a
           "Left"/"Right" tag on each doubled row for a timed hold), so the old "{n} per side"
           chip — which halved the combined total for display — is gone: the split is no longer
@@ -1103,6 +1126,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           {!pairTail && cardio && effortOn && !isWarmupRow(s) && <div className="cardio-eff-line">
             <CardioEffortChip value={s.rpe ?? null} onOpen={() => effortPickerSheet('rpe', s.rpe ?? null, nv => onField(i, 'rpe', nv), { cardio: true })} />
           </div>}
+          {!pairTail && cardio && <CardioTelemetryStrip set={s} />}
           {swipeHint && swipeHint.i === i && swipeOn && <div className="swhint">
             <button type="button" onClick={() => setUI({ swipeHint: null })}>
               <Icon name="swap" /><span>{t('Psst: swipe a set. Left deletes, right copies.')}</span><Icon name="xmark" />

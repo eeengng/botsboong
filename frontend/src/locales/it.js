@@ -6522,5 +6522,15 @@ export default {
   "Copy JSON": "Copy JSON",
   "No external exercise sessions found in the last 48 hours.": "No external exercise sessions found in the last 48 hours.",
   "Checking...": "Checking...",
-  "Permissions": "Permissions"
+  "Permissions": "Permissions",
+  "Import HC": "Import HC",
+  "Import from Health Connect": "Import from Health Connect",
+  "Imported from Health Connect": "Imported from Health Connect",
+  "Select a Galaxy Fit / Samsung Health cardio session from the last 48 hours.": "Select a Galaxy Fit / Samsung Health cardio session from the last 48 hours.",
+  "Already linked": "Already linked",
+  "max": "max",
+  "Treadmill running": "Treadmill running",
+  "Indoor cycling": "Indoor cycling",
+  "Rowing machine": "Rowing machine",
+  "Refresh": "Refresh"
 }

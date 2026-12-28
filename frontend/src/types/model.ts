@@ -51,6 +51,16 @@ export interface SetRow {
   speed?: number | null
   /** Cardio logged by its distance (lib/distance.js): kilometres. */
   km?: number | null
+  /** Optional Health Connect / wearable cardio telemetry (lib/cardio-hc.ts). */
+  hrAvg?: number | null
+  hrMax?: number | null
+  hrZones?: number[] | null
+  speedMax?: number | null
+  cadence?: number | null
+  steps?: number | null
+  kcal?: number | null
+  /** Health Connect ExerciseSessionRecord id to prevent duplicate imports. */
+  hcSessionId?: string | null
   /** A timed per-side hold is one plain row per limb, tagged 'L' or 'R' (lib/history/build-sets.ts). */
   side?: string
   /** A planned rest-pause row whose `r` includes its activation set in front of the bursts (#1252). */

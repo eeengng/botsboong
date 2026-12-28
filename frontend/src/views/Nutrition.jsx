@@ -1,7 +1,7 @@
 // Built-in Nutrition diary screen (/nutrition): opened from the Home Nutrition card.
 // Displays daily calorie & macro targets (integrated with openGym weight & workouts),
 // water intake, and four meal slots with MFDS + Open Food Facts search & barcode logging.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -64,11 +64,11 @@ export default function Nutrition() {
   const [addingSlot, setAddingSlot] = useState(false)
   const [newSlotName, setNewSlotName] = useState('')
 
-  const day = dayOf(S, iso)
-  const slots = mealSlotsOf(S)
+  const day = useMemo(() => dayOf(S, iso), [S.nutritionDays, iso])
+  const slots = useMemo(() => mealSlotsOf(S), [S.nutritionProfile])
   const slotTitle = sc => (sc.label ? sc.label : t(MEAL_SLOT_LABEL[sc.id] || sc.id))
-  const totals = dayTotals(day)
-  const target = computeNutritionTarget(S, iso)
+  const totals = useMemo(() => dayTotals(day), [day])
+  const target = useMemo(() => computeNutritionTarget(S, iso), [S.nutritionProfile, S.bodyweight, S.workouts, iso])
   const left = target.kcal - totals.kcal
   const over = left < 0
   const isToday = iso === todayISO()
@@ -234,10 +234,10 @@ export default function Nutrition() {
         </div>
 
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
-          <Button variant="primary" icon="plus" onClick={() => openAdd('lunch')} style={{ flex: 1 }}>
+          <Button variant="primary" icon="plus" onClick={() => openAdd('lunch')} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {t('Add food')}
           </Button>
-          <Button variant="tinted" onClick={copyYesterday}>
+          <Button variant="tinted" onClick={copyYesterday} style={{ width: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
             {t('Copy yesterday')}
           </Button>
         </div>

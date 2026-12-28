@@ -668,6 +668,19 @@ public class HealthConnectPlugin extends Plugin {
                                     for (long[] p : hrs) { sum += p[1]; if (p[1] > max) max = p[1]; }
                                     o.put("hrAvg", Math.round((double) sum / hrs.size()));
                                     o.put("hrMax", max);
+                                    double refMax = Math.max(190.0, (double) max);
+                                    int[] z = new int[5];
+                                    for (long[] p : hrs) {
+                                        double pct = p[1] / refMax;
+                                        if (pct < 0.60) z[0]++;
+                                        else if (pct < 0.70) z[1]++;
+                                        else if (pct < 0.80) z[2]++;
+                                        else if (pct < 0.90) z[3]++;
+                                        else z[4]++;
+                                    }
+                                    JSArray zones = new JSArray();
+                                    for (int c : z) zones.put(Math.round((c * 100.0) / hrs.size()));
+                                    o.put("hrZones", zones);
                                 }
                             } catch (Throwable ignored) {}
                         }

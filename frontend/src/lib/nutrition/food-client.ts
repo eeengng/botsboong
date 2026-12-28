@@ -18,6 +18,15 @@ const MFDS_KEY_FALLBACK = 'og_nutrition_mfds_key'
 const HANGUL_RE = /[가-힣]/
 const SEARCH_CACHE = new Map<string, { exp: number; val: FoodSearchResult }>()
 const CACHE_TTL_MS = 5 * 60 * 1000
+const CACHE_MAX = 60
+
+function cachePut(key: string, val: FoodSearchResult): void {
+  if (SEARCH_CACHE.size >= CACHE_MAX) {
+    const oldest = SEARCH_CACHE.keys().next().value
+    if (oldest !== undefined) SEARCH_CACHE.delete(oldest)
+  }
+  SEARCH_CACHE.set(key, { exp: Date.now() + CACHE_TTL_MS, val })
+}
 
 /** Reads the device-local Korean MFDS API key (Keystore/Keychain on mobile, localStorage on web). */
 export async function getMfdsApiKey(): Promise<string | null> {
@@ -316,7 +325,7 @@ export async function searchFoods(
           const srvSources = body?.sources || {}
           if (source === 'off' || srvSources.kr === 'ok' || !localMfdsKey) {
             const out = { items: dedupeFoods([...coreItems, ...srvItems]), sources: srvSources }
-            if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+            if (!opts.fetchFn && out.items.length) cachePut(cacheKey, out)
             return out
           }
           try {
@@ -325,7 +334,7 @@ export async function searchFoods(
               ? dedupeFoods([...coreItems, ...krItems, ...srvItems])
               : dedupeFoods([...srvItems, ...coreItems, ...krItems])
             const out: FoodSearchResult = { items: merged, sources: { ...srvSources, kr: 'ok' } }
-            if (!opts.fetchFn && out.items.length) SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+            if (!opts.fetchFn && out.items.length) cachePut(cacheKey, out)
             return out
           } catch (e) {
             return {
@@ -374,7 +383,7 @@ export async function searchFoods(
     : dedupeFoods([...offItems, ...coreItems, ...krItems])
   const out: FoodSearchResult = { items, sources }
   if (!opts.fetchFn && items.length && sources.kr !== 'error' && sources.off !== 'error') {
-    SEARCH_CACHE.set(cacheKey, { exp: Date.now() + CACHE_TTL_MS, val: out })
+    cachePut(cacheKey, out)
   }
   return out
 }

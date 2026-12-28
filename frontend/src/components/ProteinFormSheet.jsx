@@ -116,7 +116,11 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
   }
 
   const removePhoto = idx => {
-    setPhotos(list => list.filter((_, i) => i !== idx))
+    setPhotos(list => {
+      const removed = list[idx]
+      if (removed?.url) try { URL.revokeObjectURL(removed.url) } catch { /* */ }
+      return list.filter((_, i) => i !== idx)
+    })
   }
 
   const saveGeminiKey = async () => {

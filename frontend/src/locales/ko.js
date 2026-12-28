@@ -4466,7 +4466,7 @@ export default {
   "Take it": "받기",
   "Take it or leave it in Trainer & gym.": "트레이너 및 헬스장에서 받거나 거절하세요.",
   "Take {0} off {1}?": "{1}에서 {0}을(를) 뺄까요?",
-  "Taken": "받음",
+  "Taken": "복용 완료",
   "That one is not open any more.": "그건 더 이상 열려 있지 않아요.",
   "The gym lead sees your name, nothing else.": "헬스장 관리자는 내 이름만 봐요. 그 외에는 아무것도 못 봐요.",
   "The people you train, and how they are doing": "내가 가르치는 사람들, 그리고 그들의 근황",
@@ -6512,5 +6512,15 @@ export default {
   "Copy JSON": "JSON 복사",
   "No external exercise sessions found in the last 48 hours.": "최근 48시간 내 외부 앱 운동 기록이 없습니다.",
   "Checking...": "조회 중...",
-  "Permissions": "권한 상태"
+  "Permissions": "권한 상태",
+  "Import HC": "HC 불러오기",
+  "Import from Health Connect": "헬스 커넥트에서 불러오기",
+  "Imported from Health Connect": "헬스 커넥트 유산소 기록을 불러왔습니다",
+  "Select a Galaxy Fit / Samsung Health cardio session from the last 48 hours.": "최근 48시간 내 갤럭시 핏 / 삼성 헬스 유산소 세션을 선택하세요.",
+  "Already linked": "이미 연결됨",
+  "max": "최대",
+  "Treadmill running": "러닝머신 러닝",
+  "Indoor cycling": "실내 사이클",
+  "Rowing machine": "로잉 머신",
+  "Refresh": "새로고침"
 }
