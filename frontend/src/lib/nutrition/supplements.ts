@@ -52,22 +52,32 @@ export interface RdaNutrientMeta {
   ul?: number
 }
 
-/** Adult daily recommended intake (RDA/AI) & tolerable upper intake level (UL) reference table. */
+/** Adult daily recommended intake (RDA/AI) & tolerable upper intake level (UL) reference table (26 nutrients). */
 export const RDA_TABLE: readonly RdaNutrientMeta[] = [
+  { key: 'vitaminA', label: 'Vitamin A', unit: 'mcg', rda: 900, ul: 3000 },
+  { key: 'vitaminC', label: 'Vitamin C', unit: 'mg', rda: 100, ul: 2000 },
   { key: 'vitaminD', label: 'Vitamin D', unit: 'IU', rda: 800, ul: 4000 },
+  { key: 'vitaminE', label: 'Vitamin E', unit: 'mg', rda: 15, ul: 540 },
+  { key: 'vitaminK', label: 'Vitamin K', unit: 'mcg', rda: 75 },
+  { key: 'vitaminB1', label: 'Vitamin B1 (Thiamine)', unit: 'mg', rda: 1.2 },
+  { key: 'vitaminB2', label: 'Vitamin B2 (Riboflavin)', unit: 'mg', rda: 1.3 },
+  { key: 'niacin', label: 'Niacin (Vitamin B3)', unit: 'mg', rda: 16, ul: 35 },
+  { key: 'vitaminB5', label: 'Pantothenic acid (B5)', unit: 'mg', rda: 5 },
+  { key: 'vitaminB6', label: 'Vitamin B6', unit: 'mg', rda: 1.5, ul: 100 },
+  { key: 'biotin', label: 'Biotin', unit: 'mcg', rda: 30 },
+  { key: 'folate', label: 'Folate', unit: 'mcg', rda: 400, ul: 1000 },
+  { key: 'vitaminB12', label: 'Vitamin B12', unit: 'mcg', rda: 2.4 },
   { key: 'epaDha', label: 'Omega-3 (EPA+DHA)', unit: 'mg', rda: 1000, ul: 3000 },
+  { key: 'calcium', label: 'Calcium', unit: 'mg', rda: 800, ul: 2500 },
+  { key: 'iron', label: 'Iron', unit: 'mg', rda: 10, ul: 45 },
+  { key: 'iodine', label: 'Iodine', unit: 'mcg', rda: 150, ul: 1100 },
   { key: 'magnesium', label: 'Magnesium', unit: 'mg', rda: 370, ul: 700 },
   { key: 'zinc', label: 'Zinc', unit: 'mg', rda: 10, ul: 35 },
-  { key: 'vitaminC', label: 'Vitamin C', unit: 'mg', rda: 100, ul: 2000 },
-  { key: 'vitaminB12', label: 'Vitamin B12', unit: 'mcg', rda: 2.4 },
-  { key: 'vitaminB6', label: 'Vitamin B6', unit: 'mg', rda: 1.5, ul: 100 },
-  { key: 'folate', label: 'Folate', unit: 'mcg', rda: 400, ul: 1000 },
-  { key: 'iron', label: 'Iron', unit: 'mg', rda: 10, ul: 45 },
-  { key: 'calcium', label: 'Calcium', unit: 'mg', rda: 800, ul: 2500 },
   { key: 'selenium', label: 'Selenium', unit: 'mcg', rda: 60, ul: 400 },
-  { key: 'vitaminA', label: 'Vitamin A', unit: 'mcg', rda: 800, ul: 3000 },
-  { key: 'vitaminE', label: 'Vitamin E', unit: 'mg', rda: 12, ul: 540 },
-  { key: 'vitaminK', label: 'Vitamin K', unit: 'mcg', rda: 75 },
+  { key: 'copper', label: 'Copper', unit: 'mg', rda: 0.9, ul: 10 },
+  { key: 'manganese', label: 'Manganese', unit: 'mg', rda: 2.3, ul: 11 },
+  { key: 'chromium', label: 'Chromium', unit: 'mcg', rda: 35 },
+  { key: 'molybdenum', label: 'Molybdenum', unit: 'mcg', rda: 45, ul: 2000 },
   { key: 'coq10', label: 'CoQ10', unit: 'mg', rda: 100 },
   { key: 'creatine', label: 'Creatine', unit: 'g', rda: 5 },
 ]
@@ -141,6 +151,7 @@ export function saveSupplementItem(
   const bottleCount = Math.max(1, Math.round(Number(input.bottleCount) || 1))
   const totalCount = Math.max(1, countPerBottle * bottleCount)
   const servingCount = Math.max(0.5, Number(input.servingCount) || 1)
+  const labelServingCount = Math.max(0.5, Number(input.labelServingCount) || servingCount)
   const category = input.category || detectSupplementCategory(`${input.brand || ''} ${name}`)
 
   if (!input.id && input.mergeDuplicate !== false) {
@@ -176,6 +187,7 @@ export function saveSupplementItem(
     countPerBottle,
     bottleCount,
     totalCount,
+    labelServingCount,
     servingCount,
     daysPerWeek: Math.max(1, Math.min(7, Math.round(Number(input.daysPerWeek) || 7))),
     scheduleSlot: input.scheduleSlot || 'breakfast',
@@ -326,7 +338,7 @@ export interface DailyNutrientProgress {
   overUl: boolean
 }
 
-/** Aggregates today's checked-off supplements into RDA/UL progress bars. */
+/** Aggregates today's checked-off supplements into RDA/UL progress bars (scaled by servingCount / labelServingCount). */
 export function dailyMicronutrientSummary(
   S: Partial<State> | null | undefined,
   iso: ISODate,
@@ -338,15 +350,17 @@ export function dailyMicronutrientSummary(
   for (const item of inv) {
     const servings = Number(day.taken?.[item.id]) || 0
     if (servings <= 0) continue
+    const doseRatio = Math.max(0.1, (Number(item.servingCount) || 1) / Math.max(0.5, Number(item.labelServingCount) || Number(item.servingCount) || 1))
+    const mult = servings * doseRatio
     if (Array.isArray(item.nutrients) && item.nutrients.length) {
       for (const n of item.nutrients) {
         if (!n?.key || !(Number(n.amount) > 0)) continue
-        totals[n.key] = (totals[n.key] || 0) + Number(n.amount) * servings
+        totals[n.key] = (totals[n.key] || 0) + Number(n.amount) * mult
       }
     } else if (item.primaryActiveAmount && item.primaryActiveAmount > 0) {
       const cat = categoryMetaOf(item.category)
       if (cat.nutrientKey) {
-        totals[cat.nutrientKey] = (totals[cat.nutrientKey] || 0) + item.primaryActiveAmount * servings
+        totals[cat.nutrientKey] = (totals[cat.nutrientKey] || 0) + item.primaryActiveAmount * mult
       }
     }
   }
@@ -360,6 +374,34 @@ export function dailyMicronutrientSummary(
     const overUl = meta.ul != null && amount > meta.ul
     list.push({
       key,
+      label: meta.label,
+      unit: meta.unit,
+      amount,
+      rda: meta.rda,
+      ...(meta.ul != null ? { ul: meta.ul } : {}),
+      pctRda,
+      overUl,
+    })
+  }
+  return list.sort((a, b) => (b.overUl ? 1 : 0) - (a.overUl ? 1 : 0) || b.pctRda - a.pctRda)
+}
+
+/** Computes live RDA / UL preview for a single supplement's nutrients scaled by (doseCount / labelServingCount). */
+export function scaleNutrientsForRda(
+  nutrients: readonly SupplementNutrient[],
+  labelServingCount: number,
+  doseCount: number,
+): DailyNutrientProgress[] {
+  const ratio = Math.max(0.1, (Number(doseCount) || 1) / Math.max(0.5, Number(labelServingCount) || 1))
+  const list: DailyNutrientProgress[] = []
+  for (const n of nutrients) {
+    const meta = RDA_MAP[n.key]
+    if (!meta || !(Number(n.amount) > 0)) continue
+    const amount = r1(Number(n.amount) * ratio)
+    const pctRda = Math.round((amount / meta.rda) * 100)
+    const overUl = meta.ul != null && amount > meta.ul
+    list.push({
+      key: n.key,
       label: meta.label,
       unit: meta.unit,
       amount,
@@ -406,20 +448,30 @@ export async function searchDsldSupplements(
 
 function mapDsldIngredientKey(name: string): string | null {
   const s = name.toLowerCase()
-  if (/vitamin\s*d\b|cholecalciferol|ergocalciferol/.test(s)) return 'vitaminD'
-  if (/\bepa\b|\bdha\b|eicosapentaenoic|docosahexaenoic|omega[- ]?3/.test(s)) return 'epaDha'
-  if (/magnesium/.test(s)) return 'magnesium'
-  if (/\bzinc\b/.test(s)) return 'zinc'
-  if (/vitamin\s*c\b|ascorbic/.test(s)) return 'vitaminC'
-  if (/vitamin\s*b[- ]?12|cobalamin/.test(s)) return 'vitaminB12'
-  if (/vitamin\s*b[- ]?6|pyridox/.test(s)) return 'vitaminB6'
-  if (/folate|folic/.test(s)) return 'folate'
-  if (/\biron\b/.test(s)) return 'iron'
-  if (/calcium/.test(s)) return 'calcium'
-  if (/selenium/.test(s)) return 'selenium'
   if (/vitamin\s*a\b|retinol|beta[- ]?carotene/.test(s)) return 'vitaminA'
+  if (/vitamin\s*c\b|ascorbic/.test(s)) return 'vitaminC'
+  if (/vitamin\s*d\b|cholecalciferol|ergocalciferol/.test(s)) return 'vitaminD'
   if (/vitamin\s*e\b|tocopherol/.test(s)) return 'vitaminE'
   if (/vitamin\s*k\b|menaquinone|phylloquinone/.test(s)) return 'vitaminK'
+  if (/thiamin|vitamin\s*b[- ]?1\b/.test(s)) return 'vitaminB1'
+  if (/riboflavin|vitamin\s*b[- ]?2\b/.test(s)) return 'vitaminB2'
+  if (/niacin|vitamin\s*b[- ]?3\b/.test(s)) return 'niacin'
+  if (/pantothenic|vitamin\s*b[- ]?5\b/.test(s)) return 'vitaminB5'
+  if (/vitamin\s*b[- ]?6\b|pyridox/.test(s)) return 'vitaminB6'
+  if (/biotin/.test(s)) return 'biotin'
+  if (/folate|folic/.test(s)) return 'folate'
+  if (/vitamin\s*b[- ]?12|cobalamin/.test(s)) return 'vitaminB12'
+  if (/\bepa\b|\bdha\b|eicosapentaenoic|docosahexaenoic|omega[- ]?3/.test(s)) return 'epaDha'
+  if (/calcium/.test(s)) return 'calcium'
+  if (/\biron\b/.test(s)) return 'iron'
+  if (/iodine/.test(s)) return 'iodine'
+  if (/magnesium/.test(s)) return 'magnesium'
+  if (/\bzinc\b/.test(s)) return 'zinc'
+  if (/selenium/.test(s)) return 'selenium'
+  if (/copper/.test(s)) return 'copper'
+  if (/manganese/.test(s)) return 'manganese'
+  if (/chromium/.test(s)) return 'chromium'
+  if (/molybdenum/.test(s)) return 'molybdenum'
   if (/coenzyme\s*q10|coq10|ubiquinol|ubiquinone/.test(s)) return 'coq10'
   if (/creatine/.test(s)) return 'creatine'
   return null
@@ -431,6 +483,7 @@ export interface ParsedSupplementDraft {
   category?: SupplementCategory
   countPerBottle?: number
   bottleCount?: number
+  labelServingCount?: number
   servingCount?: number
   primaryActiveAmount?: number
   price?: number
@@ -480,21 +533,48 @@ export async function fetchDsldLabel(
   }))
   const catMeta = categoryMetaOf(category)
   const primaryActiveAmount = catMeta.nutrientKey ? acc[catMeta.nutrientKey] : undefined
-  return { name, brand, category, countPerBottle, bottleCount: 1, servingCount, primaryActiveAmount, nutrients }
+  return { name, brand, category, countPerBottle, bottleCount: 1, labelServingCount: servingCount, servingCount, primaryActiveAmount, nutrients }
 }
 
 /* ---------- Gemini BYOK Multi-Screenshot OCR ---------- */
 
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest']
 const SUPP_PROMPT = [
-  'Analyze these dietary supplement product / order / Supplement Facts screenshots together.',
+  'Analyze ALL attached dietary supplement screenshots together (e.g. iHerb/Coupang order screenshot + Supplement Facts bottle/label photo, which may be rotated or small).',
+  'Carefully read EVERY vitamin and mineral row in the Supplement Facts table.',
   'Return ONLY a single JSON object (no markdown) with optional keys:',
   '{"name":string,"brand":string,"category":"omega3"|"vitaminD"|"magnesium"|"multivitamin"|"zinc"|"vitaminC"|"vitaminB"|"probiotic"|"creatine"|"other",',
-  '"countPerBottle":number,"bottleCount":number,"servingCount":number,"price":number,"primaryActiveAmount":number,',
-  '"nutrients":[{"key":"vitaminD"|"epaDha"|"magnesium"|"zinc"|"vitaminC"|"vitaminB12"|"vitaminB6"|"folate"|"iron"|"calcium"|"selenium"|"vitaminA"|"vitaminE"|"vitaminK"|"coq10"|"creatine","amount":number}]}.',
-  'Units: vitaminD in IU (1 mcg = 40 IU), epaDha/magnesium/zinc/vitaminC/vitaminB6/iron/calcium/vitaminE/coq10 in mg, vitaminB12/folate/selenium/vitaminA/vitaminK in mcg, creatine in g.',
-  'primaryActiveAmount is the main active dose per serving (e.g. combined EPA+DHA mg for omega3, IU for vitaminD, elemental mg for magnesium). Price in KRW. Omit unknown keys.',
+  '"countPerBottle":number,"bottleCount":number,"labelServingCount":number,"price":number,"primaryActiveAmount":number,',
+  '"nutrients":[{"key":"vitaminA"|"vitaminC"|"vitaminD"|"vitaminE"|"vitaminK"|"vitaminB1"|"vitaminB2"|"niacin"|"vitaminB5"|"vitaminB6"|"biotin"|"folate"|"vitaminB12"|"epaDha"|"calcium"|"iron"|"iodine"|"magnesium"|"zinc"|"selenium"|"copper"|"manganese"|"chromium"|"molybdenum"|"coq10"|"creatine","amount":number}]}.',
+  'IMPORTANT RULES:',
+  '1) "labelServingCount" = Serving Size number on the Supplement Facts label (e.g. "Serving Size 2 Tablets" -> 2). All nutrient amounts MUST be the values per that label serving.',
+  '2) "price" = total KRW paid for THIS product (e.g. "상품 합계: 45,674" for qty 4, NOT a different cart total). "bottleCount" = quantity ordered (e.g. 수량: 4 -> 4). "countPerBottle" = tablets/capsules in 1 bottle (e.g. 60정 -> 60).',
+  '3) Units: vitaminD in IU (convert 1 mcg = 40 IU, e.g. 50 mcg = 2000 IU); vitaminA/vitaminK/biotin/folate/vitaminB12/iodine/selenium/chromium/molybdenum in mcg; vitaminC/vitaminE/vitaminB1/vitaminB2/niacin/vitaminB5/vitaminB6/epaDha/calcium/iron/magnesium/zinc/copper/manganese/coq10 in mg; creatine in g.',
+  '4) Include EVERY matching nutrient row visible on the label (do not skip B1, B2, Niacin, B5, Biotin, Iodine, Copper, Manganese, Chromium, Molybdenum). Omit unknown keys.',
 ].join(' ')
+
+async function fileToHighResBase64(file: File): Promise<{ base64: string; mimeType: string }> {
+  try {
+    if (typeof createImageBitmap === 'function' && typeof document !== 'undefined') {
+      const bmp = await createImageBitmap(file)
+      const maxDim = 1800
+      const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(bmp.width * scale))
+      canvas.height = Math.max(1, Math.round(bmp.height * scale))
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+        bmp.close?.()
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9)
+        const base64 = dataUrl.split(',')[1] || ''
+        if (base64) return { base64, mimeType: 'image/jpeg' }
+      }
+      bmp.close?.()
+    }
+  } catch { /* fallback below */ }
+  return fileToCompactBase64(file)
+}
 
 export async function parseSupplementImages(
   files: File[],
@@ -507,7 +587,7 @@ export async function parseSupplementImages(
 
   const parts: Record<string, unknown>[] = [{ text: SUPP_PROMPT }]
   for (const f of files.slice(0, 6)) {
-    const { base64, mimeType } = await fileToCompactBase64(f)
+    const { base64, mimeType } = await fileToHighResBase64(f)
     parts.push({ inline_data: { mime_type: mimeType, data: base64 } })
   }
 
@@ -545,13 +625,14 @@ export async function parseSupplementImages(
           if (RDA_MAP[k] && amt > 0) nutrients.push({ key: k, amount: r1(amt), unit: RDA_MAP[k]!.unit })
         }
       }
+      const lblServing = Number(raw.labelServingCount) || Number(raw.servingCount) || 0
       const parsed: ParsedSupplementDraft = {
         ...(raw.name ? { name: String(raw.name).trim() } : {}),
         ...(raw.brand ? { brand: String(raw.brand).trim() } : {}),
         ...(raw.category ? { category: raw.category as SupplementCategory } : {}),
         ...(Number(raw.countPerBottle) > 0 ? { countPerBottle: Math.round(Number(raw.countPerBottle)) } : {}),
         ...(Number(raw.bottleCount) > 0 ? { bottleCount: Math.round(Number(raw.bottleCount)) } : {}),
-        ...(Number(raw.servingCount) > 0 ? { servingCount: Number(raw.servingCount) } : {}),
+        ...(lblServing > 0 ? { labelServingCount: lblServing, servingCount: lblServing } : {}),
         ...(Number(raw.price) > 0 ? { price: Math.round(Number(raw.price)) } : {}),
         ...(Number(raw.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(raw.primaryActiveAmount) } : {}),
         ...(nutrients.length ? { nutrients } : {}),

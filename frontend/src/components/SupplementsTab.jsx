@@ -320,19 +320,24 @@ export function SupplementsTab({ iso }) {
                           const checked = Number(day.taken?.[it.id]) > 0
                           const est = supplementStockEstimate(S, it)
                           return (
-                            <button
+                            <div
                               key={it.id}
-                              type="button"
-                              onClick={() => toggleTaken(it.id)}
                               className="row between"
                               style={{
-                                width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 10,
+                                width: '100%', padding: '10px 10px 10px 12px', borderRadius: 10,
                                 border: '1px solid ' + (checked ? 'var(--green)' : 'var(--sep)'),
                                 background: checked ? 'color-mix(in srgb, var(--green) 12%, var(--surface-2))' : 'var(--surface-2)',
-                                color: 'inherit', cursor: 'pointer', gap: 8,
+                                gap: 6, boxSizing: 'border-box',
                               }}
                             >
-                              <div style={{ minWidth: 0, flex: 1 }}>
+                              <button
+                                type="button"
+                                onClick={() => toggleTaken(it.id)}
+                                style={{
+                                  flex: 1, minWidth: 0, textAlign: 'left', background: 'none',
+                                  border: 'none', color: 'inherit', padding: 0, cursor: 'pointer',
+                                }}
+                              >
                                 <div style={{ fontWeight: 600, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.75 : 1 }}>
                                   {it.name}
                                 </div>
@@ -341,18 +346,37 @@ export function SupplementsTab({ iso }) {
                                   {it.reminderTime ? ` · ⏰ ${it.reminderTime}` : ''}
                                   {est.daysLeft != null ? ` · D-${est.daysLeft}` : ''}
                                 </div>
-                              </div>
-                              <span
+                              </button>
+                              <button
+                                type="button"
                                 className="tag"
+                                onClick={() => toggleTaken(it.id)}
                                 style={{
                                   color: checked ? 'var(--green)' : 'var(--label-2)',
                                   background: 'var(--surface)',
+                                  border: 'none',
+                                  cursor: 'pointer',
                                   flexShrink: 0,
                                 }}
                               >
                                 {checked ? '✓ ' + t('Taken') : t('Take')}
-                              </span>
-                            </button>
+                              </button>
+                              <button type="button" className="iconbtn" aria-label={t('Edit')} onClick={() => openAddSupp('inventory', it)} style={{ width: 28, height: 28 }}>
+                                <Icon name="pencil" />
+                              </button>
+                              <button
+                                type="button"
+                                className="iconbtn"
+                                aria-label={t('Delete')}
+                                onClick={() => {
+                                  useStore.getState().update(s => deleteSupplementItem(s, it.id))
+                                  void syncSupplementNotifications(useStore.getState().S)
+                                }}
+                                style={{ width: 28, height: 28 }}
+                              >
+                                <Icon name="trash" />
+                              </button>
+                            </div>
                           )
                         })}
                       </div>

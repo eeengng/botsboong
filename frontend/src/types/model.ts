@@ -315,7 +315,9 @@ export interface SupplementInventoryItem {
   bottleCount?: number
   /** Total units purchased (`countPerBottle * bottleCount`). */
   totalCount?: number
-  /** Units taken per single serving (e.g. 2 capsules). */
+  /** Serving size printed on the Supplement Facts label (e.g. 2 tablets for Two-Per-Day). */
+  labelServingCount?: number
+  /** Units the user actually takes per dose (e.g. 1 tablet). Nutrients scale by servingCount / labelServingCount. */
   servingCount?: number
   /** Days between doses: 1 = daily, 2 = every other day, or fractional via weekly count. */
   daysPerWeek?: number

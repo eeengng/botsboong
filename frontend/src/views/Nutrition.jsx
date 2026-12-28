@@ -54,8 +54,12 @@ export default function Nutrition() {
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const S = useStore(st => st.S)
+  const rawTab = params.get('tab')
   const [iso, setIso] = useState(todayISO())
-  const [viewTab, setViewTab] = useState(params.get('tab') || 'diary')
+  const [viewTab, setViewTab] = useState(
+    rawTab === 'stock' || rawTab === 'compare' || rawTab === 'protein' ? 'protein' : (rawTab || 'diary'),
+  )
+  const [proteinSub, setProteinSub] = useState(rawTab === 'compare' ? 'compare' : 'stock')
   const [editingSlots, setEditingSlots] = useState(false)
   const [addingSlot, setAddingSlot] = useState(false)
   const [newSlotName, setNewSlotName] = useState('')
@@ -123,17 +127,27 @@ export default function Nutrition() {
           onChange={setViewTab}
           options={[
             { value: 'diary', label: t('Diary') },
-            { value: 'stock', label: t('Protein stock') },
-            { value: 'compare', label: t('Value compare') },
+            { value: 'protein', label: t('Protein') },
             { value: 'supps', label: t('Supplements') },
           ]}
         />
       </div>
 
-      {viewTab === 'stock' ? (
-        <ProteinInventoryTab iso={iso} />
-      ) : viewTab === 'compare' ? (
-        <ProteinCompareTab />
+      {viewTab === 'protein' ? (
+        <>
+          <div style={{ marginBottom: 10 }}>
+            <Segmented
+              of={t('Protein')}
+              value={proteinSub}
+              onChange={setProteinSub}
+              options={[
+                { value: 'stock', label: t('Stock') },
+                { value: 'compare', label: t('Value compare') },
+              ]}
+            />
+          </div>
+          {proteinSub === 'compare' ? <ProteinCompareTab /> : <ProteinInventoryTab iso={iso} />}
+        </>
       ) : viewTab === 'supps' ? (
         <SupplementsTab iso={iso} />
       ) : (

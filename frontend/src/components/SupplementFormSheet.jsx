@@ -8,7 +8,8 @@ import { todayISO } from '../lib/format.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
 import {
   RDA_TABLE, SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, categoryMetaOf,
-  fetchDsldLabel, parseSupplementImages, saveSupplementCompare, saveSupplementItem,
+  deleteSupplementCompare, deleteSupplementItem, fetchDsldLabel, parseSupplementImages,
+  saveSupplementCompare, saveSupplementItem, scaleNutrientsForRda,
   searchDsldSupplements, supplementUnitCost, syncSupplementNotifications,
 } from '../lib/nutrition/supplements.ts'
 import Icon from './Icon.jsx'
@@ -40,6 +41,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   const [category, setCategory] = useState(editItem?.category || 'omega3')
   const [countPerBottle, setCountPerBottle] = useState(initPerBottle)
   const [bottleCount, setBottleCount] = useState(initBottles)
+  const [labelServingCount, setLabelServingCount] = useState(editItem?.labelServingCount || editItem?.servingCount || 1)
   const [servingCount, setServingCount] = useState(editItem?.servingCount || 1)
   const [daysPerWeek, setDaysPerWeek] = useState(editItem?.daysPerWeek || 7)
   const [scheduleSlot, setScheduleSlot] = useState(editItem?.scheduleSlot || 'breakfast')
@@ -62,7 +64,13 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
     if (p.category) setCategory(p.category)
     if (p.countPerBottle) setCountPerBottle(p.countPerBottle)
     if (p.bottleCount) setBottleCount(p.bottleCount)
-    if (p.servingCount) setServingCount(p.servingCount)
+    if (p.labelServingCount) {
+      setLabelServingCount(p.labelServingCount)
+      setServingCount(p.servingCount || p.labelServingCount)
+    } else if (p.servingCount) {
+      setLabelServingCount(p.servingCount)
+      setServingCount(p.servingCount)
+    }
     if (p.primaryActiveAmount) setPrimaryActiveAmount(p.primaryActiveAmount)
     if (p.price) setPrice(p.price)
     if (Array.isArray(p.nutrients) && p.nutrients.length) setNutrients(p.nutrients)
@@ -164,6 +172,18 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   const totalCount = Math.max(1, (countPerBottle || 60) * Math.max(1, bottleCount || 1))
   const catMeta = categoryMetaOf(category)
   const unitCost = supplementUnitCost({ category, totalCount, servingCount, primaryActiveAmount, price })
+  const rdaPreview = scaleNutrientsForRda(nutrients, labelServingCount, servingCount)
+
+  const removeThis = () => {
+    if (!isEdit) return
+    useStore.getState().update(s => {
+      if (mode === 'inventory') deleteSupplementItem(s, editItem.id)
+      else deleteSupplementCompare(s, editItem.id)
+    })
+    if (mode === 'inventory') void syncSupplementNotifications(useStore.getState().S)
+    useUI.getState().toast(t('Deleted'))
+    close()
+  }
 
   const save = () => {
     const cleanName = name.trim()
@@ -187,6 +207,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
           countPerBottle,
           bottleCount,
           totalCount,
+          labelServingCount,
           servingCount,
           daysPerWeek,
           scheduleSlot,
@@ -279,6 +300,23 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
             </Button>
           </div>
         </div>
+        {photos.length > 0 && (
+          <div className="nut-thumb-strip">
+            {photos.map((p, idx) => (
+              <div className="nut-thumb" key={idx}>
+                {p.url && <img src={p.url} alt="" />}
+                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => setPhotos(l => l.filter((_, i) => i !== idx))}>
+                  <Icon name="xmark" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {photos.length > 1 && !parsing && (
+          <Button size="sm" variant="ghost" onClick={() => runImageParse(photos.map(p => p.file))} style={{ marginTop: 6, width: '100%' }}>
+            {t('Re-analyze all {0} screenshots', String(photos.length))}
+          </Button>
+        )}
         {parseNote && <div className="small muted" style={{ marginTop: 6 }}>{parseNote}</div>}
       </div>
 
@@ -339,63 +377,100 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
 
         <div className="nut-grid2">
           <label className="nut-field">
-            <span>{t('Units per serving')}</span>
-            <NumberField className="field" decimal value={servingCount} onChange={v => setServingCount(v || 1)} />
+            <span>{t('Label serving size')}</span>
+            <NumberField className="field" decimal value={labelServingCount} onChange={v => setLabelServingCount(Math.max(0.5, v || 1))} />
           </label>
           <label className="nut-field">
-            <span>{t('Price (KRW)')}</span>
-            <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+            <span>{t('My dose (units)')}</span>
+            <NumberField className="field" decimal value={servingCount} onChange={v => setServingCount(Math.max(0.5, v || 1))} />
           </label>
         </div>
 
         <div className="nut-grid2">
           <label className="nut-field">
+            <span>{t('Price (KRW)')}</span>
+            <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+          </label>
+          <label className="nut-field">
             <span>{t('Active dose ({0})', catMeta.unitLabel)}</span>
             <NumberField className="field" decimal value={primaryActiveAmount} onChange={v => setPrimaryActiveAmount(v || 0)} />
           </label>
-          {mode === 'inventory' && (
+        </div>
+
+        {mode === 'inventory' && (
+          <div className="nut-grid2">
             <label className="nut-field">
               <span>{t('Days / week')}</span>
               <NumberField className="field" decimal={false} value={daysPerWeek} onChange={v => setDaysPerWeek(Math.max(1, Math.min(7, v || 7)))} />
             </label>
-          )}
-        </div>
+            <label className="nut-field">
+              <span>{t('Reminder time')}</span>
+              <TextField type="time" value={reminderTime} onChange={e => setReminderTime(e.target.value)} />
+            </label>
+          </div>
+        )}
 
         {mode === 'inventory' && (
           <>
-            <div className="nut-grid2">
-              <label className="nut-field">
-                <span>{t('Schedule slot')}</span>
-                <select className="nut-select" value={scheduleSlot} onChange={e => setScheduleSlot(e.target.value)}>
-                  {SCHEDULE_SLOTS.map(sl => (
-                    <option key={sl.key} value={sl.key}>{t(sl.label)}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="nut-field">
-                <span>{t('Reminder time')}</span>
-                <TextField type="time" value={reminderTime} onChange={e => setReminderTime(e.target.value)} />
-              </label>
-            </div>
+            <label className="nut-field">
+              <span>{t('Schedule slot')}</span>
+              <select className="nut-select" value={scheduleSlot} onChange={e => setScheduleSlot(e.target.value)}>
+                {SCHEDULE_SLOTS.map(sl => (
+                  <option key={sl.key} value={sl.key}>{t(sl.label)}</option>
+                ))}
+              </select>
+            </label>
 
-            {/* Extra nutrients for multivitamins / RDA tracking */}
+            {/* Live RDA / UL preview scaled by My dose / Label serving */}
             <div className="nut-upload-box" style={{ marginBottom: 0 }}>
-              <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>{t('Nutrients per serving (RDA tracking)')}</div>
-              {nutrients.length > 0 && (
-                <div className="nut-chips" style={{ marginBottom: 6 }}>
-                  {nutrients.map(n => {
-                    const meta = RDA_TABLE.find(x => x.key === n.key)
-                    return (
-                      <button
-                        key={n.key}
-                        type="button"
-                        className="chip"
-                        onClick={() => setNutrients(list => list.filter(x => x.key !== n.key))}
-                      >
-                        {t(meta?.label || n.key)} {n.amount}{meta?.unit || ''} ×
-                      </button>
-                    )
-                  })}
+              <div className="row between" style={{ marginBottom: 6 }}>
+                <span className="small" style={{ fontWeight: 600 }}>
+                  {t('Nutrients per serving (RDA tracking)')}
+                </span>
+                {rdaPreview.length > 0 && (
+                  <span className="small dim">
+                    {servingCount} / {labelServingCount} {t('units')}
+                  </span>
+                )}
+              </div>
+              {rdaPreview.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8, maxHeight: 200, overflowY: 'auto' }}>
+                  {rdaPreview.map(r => (
+                    <div key={r.key}>
+                      <div className="row between small" style={{ marginBottom: 2, gap: 4 }}>
+                        <span style={{ fontWeight: 600 }}>
+                          {t(r.label)}
+                          {r.overUl && (
+                            <span className="tag" style={{ marginLeft: 4, color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 15%, transparent)' }}>
+                              {t('Over UL')}
+                            </span>
+                          )}
+                        </span>
+                        <span className="row" style={{ gap: 6 }}>
+                          <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {r.amount}{r.unit} ({r.pctRda}%)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setNutrients(list => list.filter(x => x.key !== r.key))}
+                            aria-label={t('Delete')}
+                            style={{ background: 'none', border: 'none', color: 'var(--label-3)', cursor: 'pointer', padding: 0, fontSize: 13 }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      </div>
+                      <div className="nut-macro-track">
+                        <div
+                          className="nut-bar-fill"
+                          style={{
+                            width: Math.min(100, r.pctRda) + '%',
+                            background: r.overUl ? 'var(--red)' : r.pctRda >= 100 ? 'var(--green)' : 'var(--blue)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
               <div className="row" style={{ gap: 6 }}>
@@ -421,6 +496,9 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
 
       <div className="row" style={{ gap: 8, marginTop: 14 }}>
         <Button variant="tinted" onClick={close} style={{ flex: 1 }}>{t('Cancel')}</Button>
+        {isEdit && (
+          <Button variant="ghost" onClick={removeThis} style={{ color: 'var(--red)' }}>{t('Delete')}</Button>
+        )}
         <Button variant="primary" onClick={save} style={{ flex: 1 }}>{t('Save')}</Button>
       </div>
     </>

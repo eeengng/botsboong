@@ -6505,4 +6505,16 @@ export default {
   "Strong appetite control": "Strong appetite control",
   "Mild nausea": "Mild nausea",
   "GI discomfort": "GI discomfort",
+  "Label serving size": "Label serving size",
+  "My dose (units)": "My dose (units)",
+  "Vitamin B1 (Thiamine)": "Vitamin B1 (Thiamine)",
+  "Vitamin B2 (Riboflavin)": "Vitamin B2 (Riboflavin)",
+  "Niacin (Vitamin B3)": "Niacin (Vitamin B3)",
+  "Pantothenic acid (B5)": "Pantothenic acid (B5)",
+  "Biotin": "Biotin",
+  "Iodine": "Iodine",
+  "Copper": "Copper",
+  "Manganese": "Manganese",
+  "Chromium": "Chromium",
+  "Molybdenum": "Molybdenum"
 }

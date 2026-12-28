@@ -6494,4 +6494,16 @@ export default {
   "Strong appetite control": "식욕억제 강함",
   "Mild nausea": "가벼운 메스꺼움",
   "GI discomfort": "소화 불편",
+  "Label serving size": "라벨 1회 제공량 (정)",
+  "My dose (units)": "내 복용 수량 (정)",
+  "Vitamin B1 (Thiamine)": "비타민 B1 (티아민)",
+  "Vitamin B2 (Riboflavin)": "비타민 B2 (리보플라빈)",
+  "Niacin (Vitamin B3)": "나이아신 (비타민 B3)",
+  "Pantothenic acid (B5)": "판토텐산 (비타민 B5)",
+  "Biotin": "비오틴",
+  "Iodine": "요오드",
+  "Copper": "구리",
+  "Manganese": "망간",
+  "Chromium": "크롬",
+  "Molybdenum": "몰리브덴"
 }
