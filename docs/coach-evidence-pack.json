@@ -1,0 +1,171 @@
+{
+  "version": "2026.12",
+  "updatedAt": "2026-12-30",
+  "schedule": {
+    "cadence": "semiannual",
+    "months": [1, 7],
+    "nextReview": "2027-07",
+    "label": "반기 1회 정기 점검 (매년 1월 · 7월)"
+  },
+  "changelog": [
+    {
+      "version": "2026.12",
+      "date": "2026-12-30",
+      "highlights": [
+        "4대 핵심 도메인(근력·식단·보충제/GLP-1·유산소/회복) 15종 공식 학회 성명 및 최신 메타분석 초기 탑재",
+        "Robinson et al. (2024) RIR 메타분석 및 Prado/Lancet (2024) · 4대 의학회 GLP-1 합동 권고 (2025) 반영",
+        "출처 명시 의무화 및 출력 토큰 제한 자체 점검 지침 적용"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "id": "strength",
+      "title": "근력 · 근비대",
+      "keywords": ["루틴", "세트", "볼륨", "근비대", "근력", "1rm", "rir", "rpe", "정체", "디로드", "휴식", "분할", "중량", "점진적", "과부하", "routine", "set", "volume", "hypertrophy", "strength", "deload", "plateau"],
+      "refs": [
+        {
+          "id": "acsm-rt-2009",
+          "source": "ACSM Position Stand (Ratamess et al.)",
+          "year": 2009,
+          "title": "건강한 성인의 저항성 운동 점진적 과부하 모델",
+          "summary": "근력 향상은 80~85% 1RM(1~6회)·휴식 2~3분, 근비대는 70~85% 1RM(6~12회)·휴식 1~2분 기준. 목표 반복수 초과 시 2~10% 점진 증량.",
+          "rule": "Progression: add 2-10% load when 1-2 reps above target for 2 consecutive sessions; multi-joint lifts first; rest 2-3m for heavy compounds, 1-2m for hypertrophy."
+        },
+        {
+          "id": "schoenfeld-vol-2022",
+          "source": "Schoenfeld (2017) & Baz-Valle (2022)",
+          "year": 2022,
+          "title": "주간 세트 볼륨과 근비대 용량-반응 메타분석",
+          "summary": "근육군당 주간 10~20세트가 근비대 최적 구간. 20세트 초과 시 피로 누적으로 회복 저하 가능하므로 세트 분산 또는 디로드 고려.",
+          "rule": "Optimal weekly hypertrophy volume: 10-20 hard sets per muscle group/week. Above ~20 sets increases fatigue risk; consider deload or redistributing volume."
+        },
+        {
+          "id": "robinson-rir-2024",
+          "source": "Robinson et al., Sports Medicine",
+          "year": 2024,
+          "title": "근실패 근접도(RIR)와 근력·근비대 최신 메타분석",
+          "summary": "근비대는 실패 근접(RIR 0~2)일수록 유리하지만, 순수 근력(1RM)은 RIR 2~4 여유를 두고 높은 바 스피드·폼을 유지하는 편이 효율적.",
+          "rule": "Proximity to failure: RIR 0-2 maximizes hypertrophy; RIR 2-4 is equally or more effective for maximal strength with lower systemic fatigue."
+        },
+        {
+          "id": "iversen-time-2021",
+          "source": "Iversen et al., Sports Medicine",
+          "year": 2021,
+          "title": "시간 효율적 근력·근비대 트레이닝 설계",
+          "summary": "바쁜 주간에도 근육군당 주 4세트 이상(고강도)이면 근력·근비대 유지 및 향상이 가능하며, 슈퍼세트·드롭세트로 세션 시간 단축 가능.",
+          "rule": "Minimum effective dose: >=4 hard sets/muscle/week maintains or builds strength/hypertrophy when time-constrained; supersets save time without hurting gains."
+        }
+      ]
+    },
+    {
+      "id": "nutrition",
+      "title": "식단 · 감량 · 단백질",
+      "keywords": ["식단", "칼로리", "단백질", "탄수화물", "지방", "감량", "다이어트", "컷팅", "벌크", "증량", "체지방", "체중", "프로틴", "tdee", "bmr", "diet", "calorie", "protein", "cut", "bulk", "fat", "weight"],
+      "refs": [
+        {
+          "id": "issn-protein-2017",
+          "source": "ISSN Position Stand (Jäger et al.)",
+          "year": 2017,
+          "title": "운동인을 위한 단백질 섭취 기준",
+          "summary": "일반 운동인 1.4~2.0g/kg/일 권장. 감량기 제지방 보존 시 제지방(FFM) 기준 2.3~3.1g/kg(체중 기준 약 2.0~2.4g/kg)까지 상향, 1회 20~40g 균등 분배.",
+          "rule": "Protein: 1.4-2.0 g/kg/day for training adults; up to 2.0-2.4 g/kg (2.3-3.1 g/kg FFM) during energy deficit to preserve lean mass; 0.25-0.4 g/kg per meal every 3-4h."
+        },
+        {
+          "id": "helms-cut-2020",
+          "source": "Helms (2014) & Roberts (2020)",
+          "year": 2020,
+          "title": "근손실 최소화 감량 속도 및 에너지 적자 가이드",
+          "summary": "근육 손실을 줄이려면 주당 체중의 0.5~1.0% 속도(약 300~500 kcal 적자)가 이상적. 급격한 감량은 근손실·호르몬 저하 위험 증가.",
+          "rule": "Fat-loss rate: target 0.5-1.0% bodyweight/week (~300-500 kcal/day deficit). Faster loss risks skeletal muscle loss and performance drop; keep dietary fat >=0.5-0.7 g/kg."
+        },
+        {
+          "id": "acsm-and-2016",
+          "source": "ACSM · AND · DC Joint Position",
+          "year": 2016,
+          "title": "운동 수행력을 위한 임상 스포츠영양 지침",
+          "summary": "탄수화물은 훈련 강도에 맞춰 3~5g/kg(중강도 1시간 기준) 조절. 운동 전후 탄수화물·수분 보충이 고강도 세션 퍼포먼스에 핵심.",
+          "rule": "Carbs: scale 3-5 g/kg/day for ~1h/day moderate training (higher for intense volume); prioritize carbs around training sessions and maintain hydration."
+        },
+        {
+          "id": "kdris-2025",
+          "source": "보건복지부 · 한국영양학회 (KDRIs)",
+          "year": 2025,
+          "title": "한국인 영양소 섭취기준 (권장량·상한선)",
+          "summary": "한국 성인 기준 미량영양소 권장섭취량(RNI) 및 상한섭취량(UL) 준수. 나트륨 과다 및 비타민D·칼슘·마그네슘 부족 점검.",
+          "rule": "Respect Korean DRIs (KDRIs) RNI and Upper Limits (UL) for micronutrients; avoid chronic UL excess from stacked supplements."
+        }
+      ]
+    },
+    {
+      "id": "supplements_glp1",
+      "title": "보충제 · 영양제 · GLP-1",
+      "keywords": ["영양제", "보충제", "크레아틴", "오메가", "비타민", "마그네슘", "카페인", "아연", "마운자로", "위고비", "glp", "주사", "약제", "supplement", "creatine", "omega", "vitamin", "caffeine", "mounjaro", "wegovy"],
+      "refs": [
+        {
+          "id": "ioc-supp-2018",
+          "source": "IOC Consensus Statement (Maughan et al.)",
+          "year": 2018,
+          "title": "국제올림픽위원회 보충제 근거 합의 성명",
+          "summary": "수행력 향상 근거가 확실한 핵심 보충제는 크레아틴·카페인·베타알라닌·질산염·중탄산나트륨 5종. 비타민/미네랄은 결핍 보완 목적 우선.",
+          "rule": "Evidence-backed ergogenics (IOC/AIS Group A): creatine, caffeine, beta-alanine, nitrate, sodium bicarbonate. Micronutrients should target actual gaps without exceeding UL."
+        },
+        {
+          "id": "issn-creatine-caffeine",
+          "source": "ISSN Creatine (2017) & Caffeine (2021)",
+          "year": 2021,
+          "title": "크레아틴·카페인 실전 복용 가이드",
+          "summary": "크레아틴 모노하이드레이트 3~5g/일 매일 복용(로딩 불필요, 건강한 성인 신장 안전). 카페인 3~6mg/kg 운동 60분 전, 취침 6~8시간 전 중단.",
+          "rule": "Creatine monohydrate: 3-5 g/day consistently (loading optional). Caffeine: 3-6 mg/kg 60m pre-workout; cut off 6-8h before sleep."
+        },
+        {
+          "id": "lancet-glp1-2024",
+          "source": "Prado et al., The Lancet D&E",
+          "year": 2024,
+          "title": "GLP-1 약제 감량 시 골격근량 보존 임상 리뷰",
+          "summary": "마운자로·위고비 감량 시 체중 감소의 25~40%가 제지방일 수 있어, 충분한 단백질(1.6~2.2g/kg)과 주 2~3회 이상 저항성 운동이 필수.",
+          "rule": "GLP-1 therapy (Mounjaro/Wegovy): 25-40% of weight lost can be lean mass without countermeasures. Mandatory: resistance training >=2-3x/week + high protein (1.6-2.2 g/kg/day)."
+        },
+        {
+          "id": "glp1-advisory-2025",
+          "source": "ACLM · ASN · OMA · TOS 합동 권고",
+          "year": 2025,
+          "title": "GLP-1 비만 치료 시 영양·미량영양소 우선순위",
+          "summary": "식욕 저하로 총 섭취량이 줄어드므로 소량 고단백 식사, 수분·식이섬유, 비타민D·B12·칼슘·철 등 결핍 예방 모니터링 권장.",
+          "rule": "GLP-1 nutrition priorities (2025 joint advisory): prioritize protein-dense small meals, hydration, fiber for GI comfort, and monitor vitamin D, B12, iron, calcium."
+        }
+      ]
+    },
+    {
+      "id": "cardio_recovery",
+      "title": "유산소 · 수면 · 회복",
+      "keywords": ["유산소", "러닝", "트레드밀", "심박", "존", "zone", "케이던스", "수면", "잠", "피로", "회복", "간섭", "갤럭시", "cardio", "run", "heart", "sleep", "recovery", "fatigue"],
+      "refs": [
+        {
+          "id": "schumann-concurrent-2022",
+          "source": "Schumann et al., Sports Medicine",
+          "year": 2022,
+          "title": "근력 + 유산소 병행(Concurrent) 간섭효과 메타분석",
+          "summary": "유산소 병행이 근비대를 크게 저해하지는 않으나 폭발력·하체 피로에는 영향. 근력 우선 수행, 6시간 이상 분리 또는 사이클 활용이 유리.",
+          "rule": "Concurrent training: aerobic exercise does not significantly blunt hypertrophy, but high-impact running can impair lower-body explosive strength. Prefer lifting first, separating by >=6h, or low-impact cycling."
+        },
+        {
+          "id": "seiler-zones-2010",
+          "source": "Seiler (2010) & ACSM Cardio Guide",
+          "year": 2010,
+          "title": "심박수 존 기반 유산소 배분 (80/20 원칙)",
+          "summary": "전체 유산소의 약 80%는 저강도(Zone 2, 대화 가능 수준), 약 20%는 고강도(Zone 4~5)로 배분하면 심폐지구력과 근력 회복 균형에 최적.",
+          "rule": "Cardio intensity distribution: ~80% low-intensity Zone 2 aerobic base + ~20% high-intensity Zone 4-5; excessive Zone 4-5 volume elevates recovery debt."
+        },
+        {
+          "id": "bjsm-sleep-2021",
+          "source": "BJSM Expert Consensus (Walsh et al.)",
+          "year": 2021,
+          "title": "운동인을 위한 수면과 회복 공식 합의 성명",
+          "summary": "성인 운동인 7~9시간 수면 권장. 6시간 미만 지속 시 근단백 합성 저하·부상 위험 증가. 규칙적 기상 시각과 저녁 카페인 제한 핵심.",
+          "rule": "Sleep consensus: aim for 7-9h/night with consistent wake times; <6h impairs muscle recovery, glucose control, and injury resilience."
+        }
+      ]
+    }
+  ]
+}

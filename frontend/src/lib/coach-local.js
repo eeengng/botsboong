@@ -33,6 +33,7 @@ import { nativeFetch } from './capacitor-fetch.js'
 import { getApiKey } from './coach-secrets.js'
 import { loadCoachDevice, saveCoachDevice, coachLimits } from './coach-device.js'
 import { planHash } from './coach.js'
+import { detectPossibleTruncation, refreshEvidencePack, selectEvidenceForCoach } from './coach-evidence.ts'
 import { todayISO } from './format.ts'
 import { t, getLang } from './i18n.js'
 
@@ -264,6 +265,12 @@ async function run(S, kind, opts, d, adapter, myJob, seq, signal) {
     vitals: opts.vitals || null, web: useWeb, routines: opts.routines || null,
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
+  let evMeta = null
+  if (S.coach?.evidence !== false) {
+    void refreshEvidencePack().catch(() => {})
+    evMeta = selectEvidenceForCoach(S, kind, opts.note)
+    payload.evidence = evMeta.blockText
+  }
   if (seq !== forgetSeq) return
   const model = d.model || HTTP_PROVIDERS[d.provider].defaultModel
   // What this endpoint and model needed last time (#804), so a gateway that only takes a
@@ -330,6 +337,8 @@ async function run(S, kind, opts, d, adapter, myJob, seq, signal) {
   const as = attempt.kind || kind
   const prev = as === 'ask' || as === 'adapt' ? waitingProposal((await loadCoachDevice()).pending) : undefined
   if (seq !== forgetSeq) return
+  const maxOut = coachLimits(d).maxOutputTokens
+  const truncated = as === 'ask' && detectPossibleTruncation(attempt.result?.answer || '', maxOut)
   const pending = {
     id: myJob.id, kind: as, createdAt: Date.now(), expiresAt: Date.now() + PENDING_DAYS * 86400000,
     planHash: planHash(S), iteration: opts.iteration || 1,
@@ -337,6 +346,8 @@ async function run(S, kind, opts, d, adapter, myJob, seq, signal) {
     ...(prev !== undefined ? { prev } : {}),
     ...(as !== kind ? { from: kind } : {}),
     ...(kind === 'adapt' ? { activeId: opts.activeId || null, focus: payload.focus } : {}),
+    ...(truncated ? { truncated: true } : {}),
+    ...(evMeta ? { evidenceVersion: evMeta.packVersion } : {}),
     ...attempt.result
   }
   await saveCoachDevice({ pending, ...(kind === 'review' ? { reviewedAt: Date.now() } : {}) })

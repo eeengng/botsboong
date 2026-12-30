@@ -35,6 +35,7 @@ import { insightsFor, sessionInsights } from '../lib/coach-insights.js'
 import { useCoachStatus, requestReview, requestDebrief, requestPlan, refinePlan, askCoach, resolvePending, cohortStats, setCohortShare, jobErrorText, awaitedJob, settleAwaited, JOB_ERRORS, agreeCadence, recheckCadence, isDeclined } from '../lib/coach-api.js'
 import { AiConsentSection } from '../components/CoachConsentSheet.jsx'
 import { ActionCards, Sources } from '../components/CoachActions.jsx'
+import { CoachEvidenceTab } from '../components/CoachEvidenceTab.jsx'
 import { CoachSeesSection } from '../components/CoachSees.jsx'
 import { useCoachGate } from '../lib/use-coach-gate.js'
 import { confirmSheet } from '../sheets.jsx'
@@ -65,6 +66,7 @@ export default function CoachChat() {
   const gate = useCoachGate()
   const { job, pending, cap, loading, lastError, last, refresh, maxMessageLen } = useCoachStatus(gate.ok)
   const [text, setText] = useState('')
+  const [coachTab, setCoachTab] = useState('chat')
   // The message box opened into a tall editor (components/ChatInput.jsx); closed again on send.
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -131,6 +133,7 @@ export default function CoachChat() {
       // What it offered to do and the pages it read ride on the line (components/CoachActions.jsx).
       appendChat(s, {
         role: 'coach', kind: 'text', text: String(pending.answer || ''), pid: pending.id,
+        ...(pending.truncated ? { truncated: true } : {}),
         ...(Array.isArray(pending.actions) && pending.actions.length ? { actions: pending.actions.slice(0, 6) } : {}),
         ...(Array.isArray(pending.sources) && pending.sources.length ? { sources: pending.sources.slice(0, 8) } : {})
       })
@@ -149,7 +152,11 @@ export default function CoachChat() {
   // until this asks again (lib/coach-api.js recheckCadence).
   useEffect(() => { if (ready) recheckCadence().catch(() => {}) }, [ready])
 
-  useEffect(() => { if (typeof endRef.current?.scrollIntoView === 'function') endRef.current.scrollIntoView({ block: 'end' }) }, [S.coach?.chat?.length, !!job, !!pending])
+  useEffect(() => {
+    if (coachTab === 'chat' && typeof endRef.current?.scrollIntoView === 'function') {
+      endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [S.coach?.chat?.length, !!job, !!pending, coachTab])
 
   if (!ready) return null
   const coach = S.coach || emptyCoach()
@@ -197,6 +204,10 @@ export default function CoachChat() {
     ? t('How did my {0} session go?', lastWorkout.name)
     : t('How did my last workout go?'))
   const askNewPlan = () => ask(() => requestPlan(coach.profile), t('Build me a fresh plan from my answers.'))
+  const askContinue = () => ask(
+    () => askCoach(t('Please continue from where your last answer stopped, with the remaining details.')),
+    t('Continue explaining from where you left off.'),
+  )
   const askImprove = r => ask(
     () => requestReview(t('Focus only on my routine “{0}”. Improve it: exercise choice, order, sets and reps, rep ranges, progression. Leave the other routines alone.', r.name)),
     t('Improve my routine “{0}”.', r.name))
@@ -256,81 +267,119 @@ export default function CoachChat() {
         <h1>{t('Coach')}</h1>
         <div className={'chat-st' + (job ? ' live' : '')}>{status}</div>
       </div>
+      <div className="chat-mode-pills" role="tablist">
+        <button type="button" role="tab" aria-selected={coachTab === 'chat'} className={'chat-mpill' + (coachTab === 'chat' ? ' on' : '')} onClick={() => setCoachTab('chat')}>
+          {t('Chat')}
+        </button>
+        <button type="button" role="tab" aria-selected={coachTab === 'evidence'} className={'chat-mpill' + (coachTab === 'evidence' ? ' on' : '')} onClick={() => setCoachTab('evidence')}>
+          {t('Evidence')}
+        </button>
+      </div>
       <button className="iconbtn" onClick={menu} aria-label={t('More')}><Icon name="more" /></button>
     </div>
 
-    <div className="msgs">
-      <Bubble role="coach">{t('Hi, I’m your Coach. I build your plan from your answers and adjust it from what you actually log. Nothing changes until you say so.')}</Bubble>
+    {coachTab === 'evidence' ? (
+      <CoachEvidenceTab />
+    ) : (
+      <>
+        <div className="msgs">
+          <Bubble role="coach">{t('Hi, I’m your Coach. I build your plan from your answers and adjust it from what you actually log. Nothing changes until you say so.')}</Bubble>
 
-      {(coach.chat || []).map(m => <Message key={m.id} m={m} S={S} profile={coach.profile} openSheet={openSheet} />)}
+          {(coach.chat || []).map((m, idx, arr) => {
+            const prev = idx > 0 ? arr[idx - 1] : null
+            const grouped = !!prev && prev.role === m.role
+            return <Message key={m.id} m={m} grouped={grouped} S={S} profile={coach.profile} openSheet={openSheet} onContinue={idle && !busy ? askContinue : null} />
+          })}
 
-      {job && <Typing S={S} kind={job.kind} coachLocal={coachLocal} config={config} />}
+          {job && <Typing S={S} kind={job.kind} coachLocal={coachLocal} config={config} />}
 
-      {live && !job && live.kind === 'adapt' && <div className="msg coach" style={{ maxWidth: '100%', width: '100%' }}>
-        <AdaptProposal p={live} onDone={refresh} />
-      </div>}
-      {live && !job && live.kind !== 'ask' && live.kind !== 'adapt' && (live.kind === 'create'
-        ? <PlanCard p={live} S={S} update={update} toast={toast} nav={nav} refresh={refresh} />
-        : live.kind === 'debrief'
-          ? <DebriefCard p={live} S={S} update={update} toast={toast} refresh={refresh} />
-          : <ReviewCard p={live} S={S} update={update} toast={toast} refresh={refresh} />)}
+          {live && !job && live.kind === 'adapt' && <div className="msg coach" style={{ maxWidth: '100%', width: '100%' }}>
+            <AdaptProposal p={live} onDone={refresh} />
+          </div>}
+          {live && !job && live.kind !== 'ask' && live.kind !== 'adapt' && (live.kind === 'create'
+            ? <PlanCard p={live} S={S} update={update} toast={toast} nav={nav} refresh={refresh} />
+            : live.kind === 'debrief'
+              ? <DebriefCard p={live} S={S} update={update} toast={toast} refresh={refresh} />
+              : <ReviewCard p={live} S={S} update={update} toast={toast} refresh={refresh} />)}
 
-      <div ref={endRef} />
-    </div>
+          <div ref={endRef} />
+        </div>
 
-    <div className="composer">
-      {idle && !busy && <div className="chips-row">
-        <button className="qchip" onClick={askReview}><Icon name="sparkles" />{t('Review my training')}</button>
-        {!!lastWorkout && <button className="qchip" onClick={askDebrief}><Icon name="checkCircle" />{t('Last workout')}</button>}
-        {!!(S.routines || []).length && <button className="qchip" onClick={pickRoutine}><Icon name="wrench" />{t('Improve a routine')}</button>}
-        {community && <button className="qchip" onClick={showCohort}><Icon name="person" />{t('Compare')}</button>}
-      </div>}
-      <div className={'composer-in' + (expanded ? ' tall' : '')}>
-        <ChatInput value={text} onChange={setText} onSend={send} placeholder={placeholder} disabled={!!job}
-          maxLength={maxMessageLen || 1000} expanded={expanded} setExpanded={setExpanded} />
-        <button className="send" onClick={send} disabled={!text.trim() || busy || !!job} aria-label={t('Send')}><Icon name="arrowUp" /></button>
-      </div>
-      {cap?.limit > 0 && <div className="composer-cap">{t('{0} of {1} Coach runs used today', cap.used, cap.limit)}</div>}
-    </div>
+        <div className="composer">
+          {idle && !busy && <div className="chips-row">
+            <button className="qchip" onClick={askReview}><Icon name="sparkles" />{t('Review my training')}</button>
+            {!!lastWorkout && <button className="qchip" onClick={askDebrief}><Icon name="checkCircle" />{t('Last workout')}</button>}
+            {!!(S.routines || []).length && <button className="qchip" onClick={pickRoutine}><Icon name="wrench" />{t('Improve a routine')}</button>}
+            {community && <button className="qchip" onClick={showCohort}><Icon name="person" />{t('Compare')}</button>}
+          </div>}
+          <div className={'composer-in' + (expanded ? ' tall' : '')}>
+            <ChatInput value={text} onChange={setText} onSend={send} placeholder={placeholder} disabled={!!job}
+              maxLength={maxMessageLen || 1000} expanded={expanded} setExpanded={setExpanded} />
+            <button className="send" onClick={send} disabled={!text.trim() || busy || !!job} aria-label={t('Send')}><Icon name="arrowUp" /></button>
+          </div>
+          {cap?.limit > 0 && <div className="composer-cap">{t('{0} of {1} Coach runs used today', cap.used, cap.limit)}</div>}
+        </div>
+      </>
+    )}
   </div>
 }
 
 /* ---------------------------------- bubbles ---------------------------------- */
 
-function Bubble({ role, kind, at, children }) {
+function Bubble({ role, kind, at, grouped, truncated, onContinue, children }) {
   const cls = kind === 'error' ? ' err' : ''
-  return <div className={'msg ' + role}>
+  return <div className={'msg ' + role + (grouped ? ' grouped' : '')}>
     <div className={'bub' + cls}>{children}</div>
+    {truncated && (
+      <div className="bub-trunc">
+        <span>{t('This answer may have been shortened by the output token limit.')}</span>
+        {onContinue && (
+          <button type="button" className="bub-trunc-btn" onClick={onContinue}>
+            {t('Continue')}
+          </button>
+        )}
+      </div>
+    )}
     {at && <div className="msg-t">{fmtChatTimestamp(at)}</div>}
   </div>
 }
 
-function Message({ m, S, profile, openSheet }) {
+function Message({ m, grouped, S, profile, openSheet, onContinue }) {
   if (m.kind === 'intake') {
     const lines = profileLines(profile)
-    return <Bubble role="user" at={m.at}>
+    return <Bubble role="user" at={m.at} grouped={grouped}>
       {t('Here is what I am working with:')}
       <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
     </Bubble>
   }
   if (m.kind === 'applied' || m.kind === 'dismissed' || m.kind === 'debrief') {
     const entry = m.ref ? logEntry(S, m.ref) : null
-    return <div className="msg coach" style={entry ? { maxWidth: '100%', width: '100%' } : undefined}>
+    return <div className={'msg coach' + (grouped ? ' grouped' : '')} style={entry ? { maxWidth: '100%', width: '100%' } : undefined}>
       {!!m.text && <div className="bub">{m.text}</div>}
       {entry && <Recap entry={entry} S={S} openSheet={openSheet} />}
       {m.at && <div className="msg-t">{fmtChatTimestamp(m.at)}</div>}
     </div>
   }
-  if (m.kind === 'text' && m.role === 'coach' && (m.actions?.length || m.sources?.length)) {
-    return <div className="msg coach" style={m.actions?.length ? { maxWidth: '100%', width: '100%' } : undefined}>
+  if (m.kind === 'text' && m.role === 'coach' && (m.actions?.length || m.sources?.length || m.truncated)) {
+    return <div className={'msg coach' + (grouped ? ' grouped' : '')} style={m.actions?.length ? { maxWidth: '100%', width: '100%' } : undefined}>
       <div className="bub">{m.text}</div>
+      {m.truncated && (
+        <div className="bub-trunc">
+          <span>{t('This answer may have been shortened by the output token limit.')}</span>
+          {onContinue && (
+            <button type="button" className="bub-trunc-btn" onClick={onContinue}>
+              {t('Continue')}
+            </button>
+          )}
+        </div>
+      )}
       <ActionCards actions={m.actions} />
       <Sources list={m.sources} />
       {m.at && <div className="msg-t">{fmtChatTimestamp(m.at)}</div>}
     </div>
   }
   if (m.kind === 'reverted' || m.kind === 'nochange' || m.kind === 'error' || m.kind === 'text') {
-    return <Bubble role={m.role} kind={m.kind} at={m.at}>{m.text}</Bubble>
+    return <Bubble role={m.role} kind={m.kind} at={m.at} grouped={grouped} truncated={m.truncated} onContinue={onContinue}>{m.text}</Bubble>
   }
   return null
 }

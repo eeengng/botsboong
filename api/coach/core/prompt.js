@@ -24,8 +24,16 @@ export function buildPromptParts(kind, payload, repair) {
   const rules = task === 'refine' ? PROMPTS.create + '\n\n---\n\n' + PROMPTS.refine : PROMPTS[task];
   const system = PROMPTS.common + '\n\n---\n\n' + rules;
   // Compact JSON, not pretty-printed: the indentation was ~30% of the payload's tokens and
-  // a model reads either just as well.
-  let user = '## Payload\n\n```json\n' + JSON.stringify(payload) + '\n```\n';
+  // a model reads either just as well. Optional curated evidence block rides alongside the JSON
+  // so `system` stays byte-identical for KV prefix caching while grounding answers in citations.
+  const evidence = payload && typeof payload.evidence === 'string' && payload.evidence.trim() ? payload.evidence.trim() : null;
+  let cleanPayload = payload;
+  if (evidence) {
+    cleanPayload = { ...payload };
+    delete cleanPayload.evidence;
+  }
+  let user = '## Payload\n\n```json\n' + JSON.stringify(cleanPayload) + '\n```\n';
+  if (evidence) user += '\n' + evidence + '\n';
   if (repair) {
     user += '\n\n---\n\n' + PROMPTS.repair
       .replace('{{PREVIOUS}}', String(repair.previous || '').slice(0, 4000))
