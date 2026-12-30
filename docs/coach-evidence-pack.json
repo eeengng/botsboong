@@ -1,5 +1,5 @@
 {
-  "version": "2026.12",
+  "version": "2026.12.1",
   "updatedAt": "2026-12-30",
   "schedule": {
     "cadence": "semiannual",
@@ -8,6 +8,14 @@
     "label": "반기 1회 정기 점검 (매년 1월 · 7월)"
   },
   "changelog": [
+    {
+      "version": "2026.12.1",
+      "date": "2026-12-30",
+      "highlights": [
+        "구식 ACSM(2009) 반복수·휴식 기준을 Schoenfeld(2021) 반복수 연속체 재검토 + Singer(2024) 휴식시간 메타분석으로 최신화",
+        "유산소 80/20 심박 존 근거에 Foster et al.(2022, Sports Medicine) 최신 리뷰 병기"
+      ]
+    },
     {
       "version": "2026.12",
       "date": "2026-12-30",
@@ -25,12 +33,12 @@
       "keywords": ["루틴", "세트", "볼륨", "근비대", "근력", "1rm", "rir", "rpe", "정체", "디로드", "휴식", "분할", "중량", "점진적", "과부하", "routine", "set", "volume", "hypertrophy", "strength", "deload", "plateau"],
       "refs": [
         {
-          "id": "acsm-rt-2009",
-          "source": "ACSM Position Stand (Ratamess et al.)",
-          "year": 2009,
-          "title": "건강한 성인의 저항성 운동 점진적 과부하 모델",
-          "summary": "근력 향상은 80~85% 1RM(1~6회)·휴식 2~3분, 근비대는 70~85% 1RM(6~12회)·휴식 1~2분 기준. 목표 반복수 초과 시 2~10% 점진 증량.",
-          "rule": "Progression: add 2-10% load when 1-2 reps above target for 2 consecutive sessions; multi-joint lifts first; rest 2-3m for heavy compounds, 1-2m for hypertrophy."
+          "id": "schoenfeld-singer-2024",
+          "source": "Schoenfeld (2021) & Singer et al. (2024)",
+          "year": 2024,
+          "title": "반복수 연속체 재검토 및 세트 간 휴식시간 최신 메타분석",
+          "summary": "실패 근접(RIR 0~2) 시 5~30회 넓은 반복수에서 근비대 효과 유사(고중량 1~5회는 최대 근력 특화). 세트 간 휴식은 60초 이하보다 90초~2분+(복합 운동 2~3분)이 유리.",
+          "rule": "Loading & rest (Schoenfeld 2021; Singer 2024): 5-30 reps yield similar hypertrophy when taken near failure (RIR 0-2), while 1-5 reps maximize 1RM strength. Rest >=90-120s (2-3m for heavy compounds) beats <=60s for hypertrophy and strength; add 2-10% load when exceeding target reps."
         },
         {
           "id": "schoenfeld-vol-2022",
@@ -150,12 +158,12 @@
           "rule": "Concurrent training: aerobic exercise does not significantly blunt hypertrophy, but high-impact running can impair lower-body explosive strength. Prefer lifting first, separating by >=6h, or low-impact cycling."
         },
         {
-          "id": "seiler-zones-2010",
-          "source": "Seiler (2010) & ACSM Cardio Guide",
-          "year": 2010,
-          "title": "심박수 존 기반 유산소 배분 (80/20 원칙)",
+          "id": "seiler-foster-2022",
+          "source": "Seiler (2010) & Foster et al., Sports Med",
+          "year": 2022,
+          "title": "심박수 존 기반 유산소 강도 배분 (80/20 원칙)",
           "summary": "전체 유산소의 약 80%는 저강도(Zone 2, 대화 가능 수준), 약 20%는 고강도(Zone 4~5)로 배분하면 심폐지구력과 근력 회복 균형에 최적.",
-          "rule": "Cardio intensity distribution: ~80% low-intensity Zone 2 aerobic base + ~20% high-intensity Zone 4-5; excessive Zone 4-5 volume elevates recovery debt."
+          "rule": "Cardio intensity distribution (Seiler 2010; Foster 2022): ~80% low-intensity Zone 2 aerobic base + ~20% high-intensity Zone 4-5; excessive Zone 4-5 volume elevates recovery debt."
         },
         {
           "id": "bjsm-sleep-2021",
