@@ -6548,4 +6548,8 @@ export default {
   'Connection failed: {0}': 'Connection failed: {0}',
   'Connected to {0}': 'Connected to {0}',
   'Testing...': 'Testing...',
+  'Sleep sync test (7d)': 'Sleep sync test (7d)',
+  'Checks what Galaxy Fit / Samsung Health wrote to Health Connect for sleep in the last 7 days.': 'Checks what Galaxy Fit / Samsung Health wrote to Health Connect for sleep in the last 7 days.',
+  'Read sleep sessions (7d)': 'Read sleep sessions (7d)',
+  'No sleep sessions found in the last 7 days.': 'No sleep sessions found in the last 7 days.',
 }

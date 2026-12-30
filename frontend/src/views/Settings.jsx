@@ -2275,11 +2275,75 @@ function CardioHcDiagnostic({ toast }) {
   )
 }
 
+function SleepHcDiagnostic({ toast }) {
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState(null)
+  const [err, setErr] = useState('')
+
+  const runTest = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const { registerPlugin } = await import('@capacitor/core')
+      const HC = registerPlugin('HealthConnect')
+      await HC.requestPermissions({ read: ['sleep'], write: [] })
+      const out = await HC.readSleepSessions({ since: Date.now() - 7 * 24 * 3600 * 1000 })
+      setRes(out)
+    } catch (e) {
+      setErr(String(e?.message || e || 'error'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copyJson = async () => {
+    if (!res) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(res, null, 2))
+      toast?.(t('Copied'))
+    } catch { /* ignore */ }
+  }
+
+  return (
+    <Section title={t('Sleep sync test (7d)')} footer={t('Checks what Galaxy Fit / Samsung Health wrote to Health Connect for sleep in the last 7 days.')}>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <Button size="sm" variant="primary" disabled={busy} onClick={runTest} style={{ flex: 1 }}>
+            {busy ? t('Checking...') : t('Read sleep sessions (7d)')}
+          </Button>
+          {res && <Button size="sm" variant="tinted" onClick={copyJson}>{t('Copy JSON')}</Button>}
+        </div>
+        {err && <div className="small" style={{ color: 'var(--red)' }}>{err}</div>}
+        {res && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="small muted">
+              {t('Permissions')}: {Object.entries(res.granted || {}).map(([k, v]) => `${k}:${v ? 'OK' : 'NO'}`).join(' · ')}
+            </div>
+            {(!res.sessions || !res.sessions.length) ? (
+              <div className="small muted">{t('No sleep sessions found in the last 7 days.')}</div>
+            ) : res.sessions.map((s, idx) => (
+              <div key={s.id || idx} style={{ padding: 8, borderRadius: 10, background: 'var(--surface-2)', fontSize: 12, lineHeight: 1.5 }}>
+                <div><b>{new Date(s.start).toLocaleString()} → {new Date(s.end).toLocaleTimeString()}</b> ({s.durationMin} min)</div>
+                <div className="muted">{s.origin} · stages: {s.stageCount}</div>
+                <div>
+                  Deep {s.deepMin}m · REM {s.remMin}m · Light {s.lightMin}m · Awake {s.awakeMin}m
+                  {s.sleepingMin > 0 ? ` · Sleep ${s.sleepingMin}m` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
+
 function HealthPage({ S, toast, android }) {
   if (!MOBILE) return <Section><Row icon="info" iconTint="var(--grey)" title={t('This lives in the openGym phone app.')} /></Section>
   return <>
     <HealthConnectCard S={S} toast={toast} android={android} page />
     {android && <CardioHcDiagnostic toast={toast} />}
+    {android && <SleepHcDiagnostic toast={toast} />}
     <p className="sect-f">{t('Your watch or scale writes here too? Garmin, COROS, Fitbit, Withings, Oura and friends reach openGym this way.')}</p>
   </>
 }

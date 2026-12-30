@@ -6552,4 +6552,8 @@ export default {
   'Connection failed: {0}': '연결 실패: {0}',
   'Connected to {0}': '{0} 연결 확인됨',
   'Testing...': '연결 확인 중...',
+  'Sleep sync test (7d)': '수면 동기화 테스트 (7일)',
+  'Checks what Galaxy Fit / Samsung Health wrote to Health Connect for sleep in the last 7 days.': '최근 7일간 갤럭시 핏 / 삼성 헬스가 헬스 커넥트에 기록한 수면 데이터를 확인합니다.',
+  'Read sleep sessions (7d)': '수면 데이터 불러오기 (7일)',
+  'No sleep sessions found in the last 7 days.': '최근 7일간 헬스 커넥트 수면 기록이 없습니다.',
 }

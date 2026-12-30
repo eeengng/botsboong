@@ -763,6 +763,82 @@ public class HealthConnectPlugin extends Plugin {
         });
     }
 
+    /**
+     * Reads Health Connect SleepSessionRecords (with detailed stages: deep, REM, light, awake)
+     * written by Galaxy Fit / Samsung Health or other trackers over the requested window.
+     */
+    @PluginMethod
+    public void readSleepSessions(PluginCall call) {
+        if (!available()) { call.reject("unavailable", "unavailable"); return; }
+        long now = System.currentTimeMillis();
+        long since = call.getLong("since", now - 7L * 24 * 3600 * 1000);
+        io.execute(() -> {
+            try {
+                Set<String> got = granted();
+                JSObject perms = new JSObject();
+                perms.put("sleep", got.contains(READ_SLEEP));
+
+                JSArray sessions = new JSArray();
+                if (got.contains(READ_SLEEP)) {
+                    for (SleepSessionRecord r : read(SleepSessionRecord.class, TimeRangeFilter.after(Instant.ofEpochMilli(since)))) {
+                        Metadata m = r.getMetadata();
+                        long sMs = r.getStartTime().toEpochMilli();
+                        long eMs = r.getEndTime().toEpochMilli();
+                        double durMin = Math.max(0.0, (eMs - sMs) / 60000.0);
+
+                        JSObject o = new JSObject();
+                        o.put("id", m.getId());
+                        o.put("origin", m.getDataOrigin().getPackageName());
+                        o.put("start", sMs);
+                        o.put("end", eMs);
+                        o.put("durationMin", Math.round(durMin * 10.0) / 10.0);
+                        if (r.getTitle() != null) o.put("title", r.getTitle());
+
+                        double deepMin = 0, remMin = 0, lightMin = 0, awakeMin = 0, sleepingMin = 0, outOfBedMin = 0, unknownMin = 0;
+                        List<SleepSessionRecord.Stage> stages = r.getStages();
+                        JSArray sample = new JSArray();
+                        for (int i = 0; i < stages.size(); i++) {
+                            SleepSessionRecord.Stage st = stages.get(i);
+                            double mMin = Math.max(0.0, (st.getEndTime().toEpochMilli() - st.getStartTime().toEpochMilli()) / 60000.0);
+                            int k = st.getStage();
+                            if (k == SleepSessionRecord.STAGE_TYPE_DEEP) deepMin += mMin;
+                            else if (k == SleepSessionRecord.STAGE_TYPE_REM) remMin += mMin;
+                            else if (k == SleepSessionRecord.STAGE_TYPE_LIGHT) lightMin += mMin;
+                            else if (k == SleepSessionRecord.STAGE_TYPE_AWAKE || k == SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED) awakeMin += mMin;
+                            else if (k == SleepSessionRecord.STAGE_TYPE_OUT_OF_BED) outOfBedMin += mMin;
+                            else if (k == SleepSessionRecord.STAGE_TYPE_SLEEPING) sleepingMin += mMin;
+                            else unknownMin += mMin;
+                            if (i < 8) {
+                                JSObject so = new JSObject();
+                                so.put("stage", k);
+                                so.put("min", Math.round(mMin * 10.0) / 10.0);
+                                sample.put(so);
+                            }
+                        }
+                        o.put("stageCount", stages.size());
+                        o.put("deepMin", Math.round(deepMin * 10.0) / 10.0);
+                        o.put("remMin", Math.round(remMin * 10.0) / 10.0);
+                        o.put("lightMin", Math.round(lightMin * 10.0) / 10.0);
+                        o.put("awakeMin", Math.round(awakeMin * 10.0) / 10.0);
+                        o.put("sleepingMin", Math.round(sleepingMin * 10.0) / 10.0);
+                        o.put("outOfBedMin", Math.round(outOfBedMin * 10.0) / 10.0);
+                        o.put("unknownMin", Math.round(unknownMin * 10.0) / 10.0);
+                        o.put("stagesSample", sample);
+                        sessions.put(o);
+                    }
+                }
+                JSObject out = new JSObject();
+                out.put("granted", perms);
+                out.put("sessions", sessions);
+                call.resolve(out);
+            } catch (SecurityException e) {
+                call.reject(e.getMessage(), "permission");
+            } catch (Throwable e) {
+                call.reject(String.valueOf(e.getMessage()), "failed");
+            }
+        });
+    }
+
     private static JSObject span(Instant s, Instant e, int awake) {
         JSObject o = new JSObject();
         o.put("s", s.toEpochMilli());

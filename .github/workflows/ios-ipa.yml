@@ -80,6 +80,8 @@ jobs:
           IPA="frontend/ios/App/build/BotsboongHelper-${TAG}-ios-unsigned.ipa"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$IPA" --clobber
+          elif [[ "$TAG" == *-* ]]; then
+            gh release create "$TAG" "$IPA" --title "$TAG" --prerelease --generate-notes
           else
             gh release create "$TAG" "$IPA" --title "$TAG" --generate-notes
           fi

@@ -81,6 +81,8 @@ jobs:
           APK="BotsboongHelper-${TAG}-android.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
+          elif [[ "$TAG" == *-* ]]; then
+            gh release create "$TAG" "$APK" --title "$TAG" --prerelease --generate-notes
           else
             gh release create "$TAG" "$APK" --title "$TAG" --generate-notes
           fi
