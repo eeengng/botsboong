@@ -46,7 +46,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.8.0](https://github.com/eeengng/botsboong/releases/tag/v1.8.0)** *(최신)* | **식사 사진 AI 분석 (Gemini 음식·중량 추론 → 확인·수정 후 등록)** · **영양제 보유중 `보정` 기능 추가** · **영양제 가성비 탭 명칭 변경(`가성비`)** · **README & 전체 릴리스 노트 최신화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.0) |
+| **[v1.8.1](https://github.com/eeengng/botsboong/releases/tag/v1.8.1)** *(최신)* | **MFDS 다중 DB 선택(전국통합·음식·가공식품 표준데이터) 및 개별 DB 추가** · **Gemini API 미등록 시 전 OCR 화면 `API 키 발급 ↗` 바로가기 추가** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.1) |
+| **[v1.8.0](https://github.com/eeengng/botsboong/releases/tag/v1.8.0)** | **식사 사진 AI 분석 (Gemini 음식·중량 추론 → 확인·수정 후 등록)** · **영양제 보유중 `보정` 기능 추가** · **영양제 가성비 탭 명칭 변경(`가성비`)** · **README & 전체 릴리스 노트 최신화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.0) |
 | **[v1.7.1](https://github.com/eeengng/botsboong/releases/tag/v1.7.1)** | **어제 식단 복사 실행 취소(롤백)** · **헬스 커넥트 유산소 세션 재선택 허용** · **영양제 1통 단위 재고(`개봉 통 + 미개봉 통`)** · **영양 탭 좌우 스와이프 전환** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.7.1) |
 | **[v1.7.0](https://github.com/eeengng/botsboong/releases/tag/v1.7.0)** | **갤럭시 핏/삼성 헬스 → 헬스 커넥트 유산소 루틴 연동 (`HC 불러오기`, 심박수 Zone 1~5·속도·케이던스·칼로리)** · **한글 버튼 세로 줄바꿈 전역 수정** · **영양제 스케줄 상단 고정** · **성능·메모리 리팩토링** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.7.0) |
 | **[v1.6.1](https://github.com/eeengng/botsboong/releases/tag/v1.6.1)** | **프로틴 탭 통합(`식단 \| 단백질 \| 영양제`)** · **영양제 26종 라벨 OCR & 복용 수량별 권장량(RDA/UL) 실시간 비교** · **영양제 스케줄 수정/삭제 강화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.6.1) |
@@ -83,8 +84,8 @@ flowchart LR
 ## 📱 앱 설치 및 실행 (Android · iOS · 웹 PWA)
 
 - **🌐 iOS / 웹 PWA (즉시 실행):** **[https://eeengng.github.io/botsboong/](https://eeengng.github.io/botsboong/)** *(아이폰 Safari → 공유 → 홈 화면에 추가)*
-- **🤖 Android 정식 서명 Release APK:** **[GitHub Releases](https://github.com/eeengng/botsboong/releases)** 최신 버전(`v1.8.0`) Assets에서 **`BotsboongHelper-v1.8.0-android.apk`** 다운로드
-- **🍎 iOS Unsigned IPA (SideStore/AltStore):** Releases Assets에서 **`BotsboongHelper-v1.8.0-ios-unsigned.ipa`** 다운로드
+- **🤖 Android 정식 서명 Release APK:** **[GitHub Releases](https://github.com/eeengng/botsboong/releases)** 최신 버전(`v1.8.1`) Assets에서 **`BotsboongHelper-v1.8.1-android.apk`** 다운로드
+- **🍎 iOS Unsigned IPA (SideStore/AltStore):** Releases Assets에서 **`BotsboongHelper-v1.8.1-ios-unsigned.ipa`** 다운로드
 
 ---
 

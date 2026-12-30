@@ -7,7 +7,10 @@ import {
   recipeToFoodItem, removeMealEntry, saveCustomFood, saveRecipe, shiftISO,
   toggleFavoriteFood, updateMealGrams,
 } from './diary.ts'
-import { lookupBarcode, normalizeMfdsItem, normalizeOffProduct, parseFoodImages, parseServingGrams, searchFoods } from './food-client.ts'
+import {
+  inferMfdsQueryParam, lookupBarcode, normalizeMfdsItem, normalizeOffProduct,
+  parseFoodImages, parseServingGrams, searchFoods,
+} from './food-client.ts'
 import type { FoodItem, State } from '../../types/model.ts'
 
 const chicken: FoodItem = {
@@ -187,6 +190,32 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
     expect(legacy?.brand).toBe('빙그레')
     expect(legacy?.servingG).toBe(240)
     expect(legacy?.per100g?.kcal).toBe(Math.round((208 * 100) / 240))
+
+    // 전국통합식품영양성분정보 표준데이터 (tn_pubr_public_nutri_*) camelCase schema
+    const std = normalizeMfdsItem({
+      foodCd: 'P101-0001',
+      foodNm: '닭가슴살 스테이크',
+      mfrNm: '하림',
+      nutConSrtrQua: '100g',
+      foodSize: '150g',
+      enerc: '145',
+      prot: '23.5',
+      fatce: '3.2',
+      chocdf: '5.5',
+      sugar: '1.2',
+      fibtg: '0.8',
+      na: '380',
+    })
+    expect(std).toEqual({
+      id: 'kr:P101-0001',
+      name: '닭가슴살 스테이크',
+      brand: '하림',
+      servingG: 150,
+      per100g: { kcal: 145, protein: 23.5, carbs: 5.5, fat: 3.2, sugar: 1.2, fiber: 0.8, sodium: 380 },
+      source: 'kr',
+    })
+    expect(inferMfdsQueryParam('https://api.data.go.kr/openapi/tn_pubr_public_nutri_process_info_api')).toBe('foodNm')
+    expect(inferMfdsQueryParam('https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03')).toBe('FOOD_NM_KR')
   })
 
   it('normalizes Open Food Facts products and falls back cleanly when server proxy is unavailable', async () => {

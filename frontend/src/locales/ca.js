@@ -6566,5 +6566,13 @@ export default {
   "Could not analyze meal photo.": "Could not analyze meal photo.",
   "Estimated meal total": "Estimated meal total",
   "Add item": "Add item",
-  "Logged {0} food item(s) from meal photo": "Logged {0} food item(s) from meal photo"
+  "Logged {0} food item(s) from meal photo": "Logged {0} food item(s) from meal photo",
+  'Add DB': 'Add DB',
+  'Added DB source': 'Added DB source',
+  'Apply on data.go.kr': 'Apply on data.go.kr',
+  'DB name (e.g. Processed food DB)': 'DB name (e.g. Processed food DB)',
+  'Enter a valid endpoint URL (https://...)': 'Enter a valid endpoint URL (https://...)',
+  'MFDS DB sources': 'MFDS DB sources',
+  'Query param (foodNm or FOOD_NM_KR)': 'Query param (foodNm or FOOD_NM_KR)',
+  'Removed DB source': 'Removed DB source',
 }

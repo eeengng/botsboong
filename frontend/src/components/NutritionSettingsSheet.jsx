@@ -6,7 +6,8 @@ import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import { computeNutritionTarget } from '../lib/nutrition/tdee.ts'
 import { getMfdsApiKey, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
-import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
+import { MfdsConfigBox } from './MfdsConfigBox.jsx'
+import { Button, NumberField, Segmented, Switch } from './ui.jsx'
 
 export function NutritionSettingsSheet({ close }) {
   const S = useStore(st => st.S)
@@ -141,36 +142,14 @@ export function NutritionSettingsSheet({ close }) {
           </label>
         </div>
 
-        <div className="nut-upload-box" style={{ marginBottom: 0 }}>
-          <div className="row between" style={{ marginBottom: 4, gap: 6 }}>
-            <span className="small" style={{ fontWeight: 600 }}>{t('Korean MFDS API key (on this device only)')}</span>
-            <span className="row" style={{ gap: 8 }}>
-              {hasMfdsKey && <span className="small" style={{ color: 'var(--green)', fontWeight: 600 }}>{t('MFDS OK')}</span>}
-              <a
-                href="https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84DB%EC%A0%95%EB%B3%B4"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="small"
-                style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-              >
-                {t('Get API key')} ↗
-              </a>
-            </span>
-          </div>
-          <div className="small muted" style={{ marginBottom: 6 }}>
-            {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            <TextField
-              type="password"
-              value={mfdsDraft}
-              onChange={e => setMfdsDraft(e.target.value)}
-              placeholder={hasMfdsKey ? t('Enter new key or leave blank to clear') : t('Paste data.go.kr service key')}
-              style={{ flex: 1 }}
-            />
-            <Button size="sm" variant="tinted" onClick={saveMfds}>{t('Save')}</Button>
-          </div>
-        </div>
+        <MfdsConfigBox
+          hasMfdsKey={hasMfdsKey}
+          mfdsDraft={mfdsDraft}
+          onDraftChange={setMfdsDraft}
+          onSaveKey={saveMfds}
+          saveVariant="tinted"
+          style={{ marginBottom: 0 }}
+        />
       </div>
 
       <div className="row" style={{ gap: 8, marginTop: 16 }}>

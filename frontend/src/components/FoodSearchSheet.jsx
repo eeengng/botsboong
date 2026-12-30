@@ -15,10 +15,10 @@ import { getMfdsApiKey, lookupBarcode, parseFoodImages, searchFoods, setMfdsApiK
 import { searchKoreanCoreFoods } from '../lib/nutrition/kr-core-foods.ts'
 import { scanCode, webScanner } from '../lib/scan.js'
 import CameraScan from './CameraScan.jsx'
+import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
+import { MfdsConfigBox } from './MfdsConfigBox.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
-
-const MFDS_PORTAL_URL = 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84DB%EC%A0%95%EB%B3%B4'
 
 export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const S = useStore(st => st.S)
@@ -467,33 +467,13 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
           </div>
 
           {mfdsOpen && (
-            <div className="nut-upload-box" style={{ marginBottom: 8 }}>
-              <div className="row between" style={{ marginBottom: 4, gap: 6 }}>
-                <span className="small" style={{ fontWeight: 600 }}>{t('Korean MFDS API key (on this device only)')}</span>
-                <a
-                  href={MFDS_PORTAL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="small"
-                  style={{ color: 'var(--blue)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}
-                >
-                  {t('Get API key')} ↗
-                </a>
-              </div>
-              <div className="small muted" style={{ marginBottom: 6 }}>
-                {t('Get a free key at data.go.kr (식품영양성분DB) to search Korean foods without a server.')}
-              </div>
-              <div className="row" style={{ gap: 6 }}>
-                <TextField
-                  type="password"
-                  value={mfdsDraft}
-                  onChange={e => setMfdsDraft(e.target.value)}
-                  placeholder={hasMfdsKey ? t('Enter new key or leave blank to clear') : t('Paste data.go.kr service key')}
-                  style={{ flex: 1 }}
-                />
-                <Button size="sm" variant="primary" onClick={saveMfdsKey}>{t('Save')}</Button>
-              </div>
-            </div>
+            <MfdsConfigBox
+              hasMfdsKey={hasMfdsKey}
+              mfdsDraft={mfdsDraft}
+              onDraftChange={setMfdsDraft}
+              onSaveKey={saveMfdsKey}
+              style={{ marginBottom: 8 }}
+            />
           )}
 
           {result?.sources.kr === 'unconfigured' && (source === 'kr' || source === 'all') && !mfdsOpen && (
@@ -729,9 +709,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                       : t('Upload nutrition label photo')}
                 </Button>
                 <div className="nut-action-row">
-                  <Button size="sm" variant="ghost" icon="key" onClick={() => setCfKeyOpen(o => !o)} style={{ flex: 1, ...(hasGeminiKey ? { color: 'var(--green)' } : {}) }}>
-                    {hasGeminiKey ? t('Gemini OK') : t('Gemini key')}
-                  </Button>
+                  <GeminiKeyButton hasKey={hasGeminiKey} onClick={() => setCfKeyOpen(o => !o)} style={{ flex: 1 }} />
                 </div>
               </div>
               {cfPhotos.length > 0 && (
@@ -749,21 +727,13 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
               {cfNote && <div className="small muted" style={{ marginTop: 6 }}>{cfNote}</div>}
             </div>
             {cfKeyOpen && (
-              <div className="nut-upload-box" style={{ marginBottom: 2 }}>
-                <div className="small muted" style={{ marginBottom: 6 }}>
-                  {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  <TextField
-                    type="password"
-                    value={geminiDraft}
-                    onChange={e => setGeminiDraft(e.target.value)}
-                    placeholder={hasGeminiKey ? t('Enter new key or leave blank to clear') : 'AIza...'}
-                    style={{ flex: 1 }}
-                  />
-                  <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
-                </div>
-              </div>
+              <GeminiKeyPanel
+                hasKey={hasGeminiKey}
+                draft={geminiDraft}
+                onDraftChange={setGeminiDraft}
+                onSave={saveGeminiKey}
+                style={{ marginBottom: 2 }}
+              />
             )}
             <label className="nut-field">
               <span>{t('Food name')}</span>

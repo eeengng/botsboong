@@ -9,6 +9,7 @@ import { scaleMacros } from '../lib/nutrition/macros.ts'
 import { MEAL_SLOT_LABEL, addMealEntry, mealSlotsOf } from '../lib/nutrition/diary.ts'
 import { parseMealPhotoImages } from '../lib/nutrition/food-client.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
+import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
 
@@ -161,9 +162,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
             {busy ? t('Analyzing meal photo...') : photos.length ? t('Add more meal photos ({0})', String(photos.length)) : t('Upload meal photo')}
           </Button>
           <div className="nut-action-row">
-            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flex: 1, ...(hasKey ? { color: 'var(--green)' } : {}) }}>
-              {hasKey ? t('Gemini OK') : t('Gemini key')}
-            </Button>
+            <GeminiKeyButton hasKey={hasKey} onClick={() => setKeyOpen(o => !o)} style={{ flex: 1 }} />
           </div>
         </div>
         {photos.length > 0 && (
@@ -191,15 +190,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
       </div>
 
       {keyOpen && (
-        <div className="nut-upload-box" style={{ borderStyle: 'solid' }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>
-            {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            <TextField type="password" value={keyDraft} onChange={e => setKeyDraft(e.target.value)} placeholder="AIza..." style={{ flex: 1 }} />
-            <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
-          </div>
-        </div>
+        <GeminiKeyPanel hasKey={hasKey} draft={keyDraft} onDraftChange={setKeyDraft} onSave={saveGeminiKey} />
       )}
 
       {drafts.length > 0 && (

@@ -11,6 +11,7 @@ import {
   parseProteinImages, parseProteinText, proteinInventoryOf, proteinMetrics,
   saveCompareItem, saveProteinItem, setVisionApiKey,
 } from '../lib/nutrition/protein.ts'
+import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
@@ -241,9 +242,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
                 : t('Upload screenshots (price + nutrition)')}
           </Button>
           <div className="nut-action-row">
-            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flex: 1, ...(hasKey ? { color: 'var(--green)' } : {}) }}>
-              {hasKey ? t('Gemini OK') : t('Gemini key')}
-            </Button>
+            <GeminiKeyButton hasKey={hasKey} onClick={() => setKeyOpen(o => !o)} style={{ flex: 1 }} />
             <Button size="sm" variant="ghost" onClick={() => setPasteOpen(o => !o)} style={{ flex: 1 }}>
               {t('Paste text')}
             </Button>
@@ -271,22 +270,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
       </div>
 
       {keyOpen && (
-        <div className="nut-upload-box" style={{ borderStyle: 'solid' }}>
-          <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>{t('Free Gemini API key (on this device only)')}</div>
-          <div className="small muted" style={{ marginBottom: 8 }}>
-            {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            <TextField
-              type="password"
-              value={keyDraft}
-              onChange={e => setKeyDraft(e.target.value)}
-              placeholder={hasKey ? t('Enter new key or leave blank to clear') : 'AIza...'}
-              style={{ flex: 1 }}
-            />
-            <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
-          </div>
-        </div>
+        <GeminiKeyPanel hasKey={hasKey} draft={keyDraft} onDraftChange={setKeyDraft} onSave={saveGeminiKey} />
       )}
 
       {pasteOpen && (

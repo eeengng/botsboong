@@ -13,6 +13,7 @@ import {
 } from '../lib/body-comp.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
 import { medicationLogsOf, medicationsOf } from '../lib/nutrition/medications.ts'
+import { GeminiKeyButton, GeminiKeyPanel } from '../components/GeminiKeyControls.jsx'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from '../components/ui.jsx'
@@ -294,9 +295,9 @@ export default function BodyComp() {
             <div style={{ fontWeight: 600 }}>{t('Report screenshot')}</div>
             <div className="small muted">{t('Xiaomi Home / InBody OCR')}</div>
           </div>
-          <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flexShrink: 0, whiteSpace: 'nowrap', ...(hasKey ? { color: 'var(--green)' } : {}) }}>
-            {hasKey ? t('Gemini OK') : t('Gemini key')}
-          </Button>
+          <div className="row" style={{ gap: 4, flexShrink: 0 }}>
+            <GeminiKeyButton hasKey={hasKey} onClick={() => setKeyOpen(o => !o)} style={{ flexShrink: 0, whiteSpace: 'nowrap' }} />
+          </div>
         </div>
         <div style={{ marginTop: 8 }}>
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPhotoPick} />
@@ -356,21 +357,7 @@ export default function BodyComp() {
           </div>
         )}
         {keyOpen && (
-          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sep)' }}>
-            <div className="small muted" style={{ marginBottom: 6 }}>
-              {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
-            </div>
-            <div className="row" style={{ gap: 6 }}>
-              <TextField
-                type="password"
-                value={keyDraft}
-                onChange={e => setKeyDraft(e.target.value)}
-                placeholder={hasKey ? t('Enter new key or leave blank to clear') : 'AIza...'}
-                style={{ flex: 1 }}
-              />
-              <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
-            </div>
-          </div>
+          <GeminiKeyPanel borderTop hasKey={hasKey} draft={keyDraft} onDraftChange={setKeyDraft} onSave={saveGeminiKey} />
         )}
       </div>
 

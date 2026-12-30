@@ -4576,4 +4576,13 @@ export const PT_BR_OVERRIDES = {
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Para reabilitação e trabalho controlado: fique na posição em cada repetição. 0 desliga.",
 }
 
-export default { ...pt, ...PT_BR_OVERRIDES }
+export default { ...pt, ...PT_BR_OVERRIDES,
+  'Add DB': 'Add DB',
+  'Added DB source': 'Added DB source',
+  'Apply on data.go.kr': 'Apply on data.go.kr',
+  'DB name (e.g. Processed food DB)': 'DB name (e.g. Processed food DB)',
+  'Enter a valid endpoint URL (https://...)': 'Enter a valid endpoint URL (https://...)',
+  'MFDS DB sources': 'MFDS DB sources',
+  'Query param (foodNm or FOOD_NM_KR)': 'Query param (foodNm or FOOD_NM_KR)',
+  'Removed DB source': 'Removed DB source',
+}

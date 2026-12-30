@@ -9,16 +9,156 @@ import { nativeFetch } from '../capacitor-fetch.js'
 import { fileToCompactBase64, getVisionApiKey } from './protein.ts'
 import { searchKoreanCoreFoods } from './kr-core-foods.ts'
 
-const MFDS_ENDPOINTS = [
-  'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03',
-  'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02',
+export interface MfdsDbSource {
+  id: string
+  name: string
+  endpoint: string
+  queryParam: string
+  enabled: boolean
+  portalUrl?: string
+  builtin?: boolean
+}
+
+export const MFDS_DB_PRESETS: MfdsDbSource[] = [
+  {
+    id: 'mfds-v3',
+    name: '식약처 식품영양성분DB (기본)',
+    endpoint: 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03',
+    queryParam: 'FOOD_NM_KR',
+    enabled: true,
+    portalUrl: 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84DB%EC%A0%95%EB%B3%B4',
+    builtin: true,
+  },
+  {
+    id: 'std-all',
+    name: '전국통합식품영양성분정보표준데이터',
+    endpoint: 'https://api.data.go.kr/openapi/tn_pubr_public_nutri_info_api',
+    queryParam: 'foodNm',
+    enabled: false,
+    portalUrl: 'https://www.data.go.kr/data/15100064/standard.do',
+    builtin: true,
+  },
+  {
+    id: 'std-food',
+    name: '전국통합식품영양성분정보(음식) 표준데이터',
+    endpoint: 'https://api.data.go.kr/openapi/tn_pubr_public_nutri_food_info_api',
+    queryParam: 'foodNm',
+    enabled: false,
+    portalUrl: 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%A0%84%EA%B5%AD%ED%86%B5%ED%95%A9%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84%EC%A0%95%EB%B3%B4(%EC%9D%8C%EC%8B%9D)',
+    builtin: true,
+  },
+  {
+    id: 'std-process',
+    name: '전국통합식품영양성분정보(가공식품) 표준데이터',
+    endpoint: 'https://api.data.go.kr/openapi/tn_pubr_public_nutri_process_info_api',
+    queryParam: 'foodNm',
+    enabled: false,
+    portalUrl: 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%A0%84%EA%B5%AD%ED%86%B5%ED%95%A9%EC%8B%9D%ED%92%88%EC%98%81%EC%96%91%EC%84%B1%EB%B6%84%EC%A0%95%EB%B3%B4(%EA%B0%80%EA%B3%B5%EC%8B%9D%ED%92%88)',
+    builtin: true,
+  },
 ]
+
+const MFDS_V2_FALLBACK = 'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo02/getFoodNtrCpntDbInq02'
+const MFDS_DBS_STORAGE = 'og_nutrition_mfds_dbs'
 const MFDS_KEY_STORAGE = 'nutrition_mfds_api_key'
 const MFDS_KEY_FALLBACK = 'og_nutrition_mfds_key'
 const HANGUL_RE = /[가-힣]/
 const SEARCH_CACHE = new Map<string, { exp: number; val: FoodSearchResult }>()
 const CACHE_TTL_MS = 5 * 60 * 1000
 const CACHE_MAX = 60
+
+export function inferMfdsQueryParam(endpoint: string): string {
+  const u = String(endpoint || '').trim()
+  if (/tn_pubr_public_nutri|\/openapi\//i.test(u)) return 'foodNm'
+  if (/I2790/i.test(u)) return 'DESC_KOR'
+  return 'FOOD_NM_KR'
+}
+
+export function clearFoodSearchCache(): void {
+  SEARCH_CACHE.clear()
+}
+
+/** Reads configured MFDS / public nutrition DB sources (built-in presets + user-added custom endpoints). */
+export function getMfdsDbSources(): MfdsDbSource[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(MFDS_DBS_STORAGE) : null
+    if (!raw) return MFDS_DB_PRESETS.map(p => ({ ...p }))
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return MFDS_DB_PRESETS.map(p => ({ ...p }))
+    const byId = new Map<string, Partial<MfdsDbSource>>()
+    for (const item of parsed) {
+      if (item && typeof item === 'object' && typeof item.id === 'string') {
+        byId.set(item.id, item as Partial<MfdsDbSource>)
+      }
+    }
+    const merged: MfdsDbSource[] = MFDS_DB_PRESETS.map(preset => {
+      const saved = byId.get(preset.id)
+      return saved ? { ...preset, enabled: saved.enabled !== false } : { ...preset }
+    })
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || typeof item.id !== 'string') continue
+      if (MFDS_DB_PRESETS.some(p => p.id === item.id)) continue
+      const ep = String(item.endpoint || '').trim()
+      if (!ep) continue
+      merged.push({
+        id: item.id,
+        name: String(item.name || ep).trim().slice(0, 80),
+        endpoint: ep,
+        queryParam: String(item.queryParam || inferMfdsQueryParam(ep)).trim() || 'FOOD_NM_KR',
+        enabled: item.enabled !== false,
+        ...(item.portalUrl ? { portalUrl: String(item.portalUrl).trim() } : {}),
+        builtin: false,
+      })
+    }
+    return merged
+  } catch {
+    return MFDS_DB_PRESETS.map(p => ({ ...p }))
+  }
+}
+
+export function saveMfdsDbSources(list: MfdsDbSource[]): MfdsDbSource[] {
+  const clean = list.map(s => ({
+    id: s.id,
+    name: s.name.trim().slice(0, 80),
+    endpoint: s.endpoint.trim(),
+    queryParam: (s.queryParam || inferMfdsQueryParam(s.endpoint)).trim() || 'FOOD_NM_KR',
+    enabled: Boolean(s.enabled),
+    ...(s.portalUrl ? { portalUrl: s.portalUrl } : {}),
+    ...(s.builtin ? { builtin: true } : {}),
+  }))
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(MFDS_DBS_STORAGE, JSON.stringify(clean))
+  } catch { /* */ }
+  clearFoodSearchCache()
+  return clean
+}
+
+export function toggleMfdsDbSource(id: string): MfdsDbSource[] {
+  const list = getMfdsDbSources().map(s => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+  return saveMfdsDbSources(list)
+}
+
+export function addCustomMfdsDbSource(input: { name: string; endpoint: string; queryParam?: string }): MfdsDbSource[] {
+  const ep = String(input.endpoint || '').trim()
+  if (!/^https?:\/\//i.test(ep)) throw new Error('Invalid URL')
+  const name = String(input.name || '').trim() || ep.replace(/^https?:\/\//i, '').slice(0, 40)
+  const qp = String(input.queryParam || '').trim() || inferMfdsQueryParam(ep)
+  const list = getMfdsDbSources()
+  const next: MfdsDbSource = {
+    id: 'custom-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    name: name.slice(0, 80),
+    endpoint: ep,
+    queryParam: qp,
+    enabled: true,
+    builtin: false,
+  }
+  return saveMfdsDbSources([...list, next])
+}
+
+export function removeMfdsDbSource(id: string): MfdsDbSource[] {
+  const list = getMfdsDbSources().filter(s => s.id !== id || s.builtin)
+  return saveMfdsDbSources(list)
+}
 
 function cachePut(key: string, val: FoodSearchResult): void {
   if (SEARCH_CACHE.size >= CACHE_MAX) {
@@ -45,6 +185,7 @@ export async function getMfdsApiKey(): Promise<string | null> {
 /** Saves (or clears when empty) the device-local Korean MFDS API key. Never synced to any server. */
 export async function setMfdsApiKey(key: string): Promise<void> {
   const k = String(key || '').trim()
+  clearFoodSearchCache()
   if (!k) {
     await secureRemove(MFDS_KEY_STORAGE).catch(() => {})
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem(MFDS_KEY_FALLBACK) } catch { /* */ }
@@ -104,41 +245,62 @@ export function parseServingGrams(raw: unknown, fallback: number = 100): number 
 }
 
 /**
- * Normalizes a Korean MFDS Food Nutrition DB record to `FoodItem` (per 100g).
- * Handles both FoodNtrCpntDbInfo02 (FOOD_NM_KR / AMT_NUM*) and legacy I2790 (DESC_KOR / NUTR_CONT*).
+ * Normalizes a Korean MFDS / 전국통합식품영양성분정보 standard DB record to `FoodItem` (per 100g).
+ * Handles:
+ *  - FoodNtrCpntDbInfo03/02 (`FOOD_NM_KR`, `AMT_NUM*`)
+ *  - 전국통합식품영양성분정보 표준데이터 (`tn_pubr_public_nutri_*`: `foodNm`, `enerc`, `prot`, `fatce`, `chocdf`, `sugar`, `fibtg`, `na`)
+ *  - Legacy I2790 (`DESC_KOR`, `NUTR_CONT*`)
  */
 export function normalizeMfdsItem(raw: Record<string, unknown>): FoodItem | null {
   if (!raw || typeof raw !== 'object') return null
-  const name = String(raw.FOOD_NM_KR || raw.DESC_KOR || '').replace(/_/g, ' ').trim()
+  const name = String(raw.FOOD_NM_KR || raw.foodNm || raw.DESC_KOR || '').replace(/_/g, ' ').trim()
   if (!name) return null
-  const code = String(raw.FOOD_CD || raw.NUM || name).trim()
-  const brand = String(raw.MAKER_NM || raw.ANIMAL_PLANT || raw.CMPNY_NM || '').trim()
-  const servingG = parseServingGrams(raw.SERVING_SIZE ?? raw.Z10500 ?? raw.SERVING_WT, 100)
+  const code = String(raw.FOOD_CD || raw.foodCd || raw.NUM || name).trim()
+  const brand = String(
+    raw.MAKER_NM || raw.ANIMAL_PLANT || raw.CMPNY_NM || raw.mfrNm || raw.restNm || raw.distNm || raw.imptNm || '',
+  ).trim()
+  const servingG = parseServingGrams(
+    raw.SERVING_SIZE ?? raw.Z10500 ?? raw.SERVING_WT ?? raw.foodSize ?? raw.nutConSrtrQua,
+    100,
+  )
 
-  // FoodNtrCpntDbInfo03/02 reports values per 100g:
-  // AMT_NUM1=kcal, AMT_NUM3=protein, AMT_NUM4=fat, AMT_NUM6=carbs, AMT_NUM7=sugar, AMT_NUM8=fiber, AMT_NUM13=sodium
-  const isV2 = 'AMT_NUM1' in raw || 'FOOD_NM_KR' in raw
-  const basisG = isV2 ? parseServingGrams(raw.SERVING_SIZE, 100) : servingG
+  const isStd = 'enerc' in raw || 'foodNm' in raw
+  const isV2 = !isStd && ('AMT_NUM1' in raw || 'FOOD_NM_KR' in raw)
+  const basisG = isStd
+    ? parseServingGrams(raw.nutConSrtrQua, 100)
+    : isV2
+      ? parseServingGrams(raw.SERVING_SIZE, 100)
+      : servingG
   const factor = basisG > 0 && basisG !== 100 && !isV2 ? 100 / basisG : 1
 
-  const macros: Macros = isV2
+  const macros: Macros = isStd
     ? cleanMacros({
-        kcal: num(raw.AMT_NUM1) * factor,
-        protein: num(raw.AMT_NUM3) * factor,
-        fat: num(raw.AMT_NUM4) * factor,
-        carbs: num(raw.AMT_NUM6 ?? raw.AMT_NUM7) * factor,
-        sugar: raw.AMT_NUM7 != null && raw.AMT_NUM7 !== '' ? num(raw.AMT_NUM7) * factor : undefined,
-        fiber: raw.AMT_NUM8 != null && raw.AMT_NUM8 !== '' ? num(raw.AMT_NUM8) * factor : undefined,
-        sodium: raw.AMT_NUM13 != null && raw.AMT_NUM13 !== '' ? num(raw.AMT_NUM13) * factor : undefined,
+        kcal: num(raw.enerc) * factor,
+        protein: num(raw.prot) * factor,
+        fat: num(raw.fatce) * factor,
+        carbs: num(raw.chocdf) * factor,
+        sugar: raw.sugar != null && raw.sugar !== '' ? num(raw.sugar) * factor : undefined,
+        fiber: raw.fibtg != null && raw.fibtg !== '' ? num(raw.fibtg) * factor : undefined,
+        sodium: raw.na != null && raw.na !== '' ? num(raw.na) * factor : undefined,
       })
-    : cleanMacros({
-        kcal: num(raw.NUTR_CONT1) * factor,
-        carbs: num(raw.NUTR_CONT2) * factor,
-        protein: num(raw.NUTR_CONT3) * factor,
-        fat: num(raw.NUTR_CONT4) * factor,
-        sugar: raw.NUTR_CONT5 != null ? num(raw.NUTR_CONT5) * factor : undefined,
-        sodium: raw.NUTR_CONT6 != null ? num(raw.NUTR_CONT6) * factor : undefined,
-      })
+    : isV2
+      ? cleanMacros({
+          kcal: num(raw.AMT_NUM1) * factor,
+          protein: num(raw.AMT_NUM3) * factor,
+          fat: num(raw.AMT_NUM4) * factor,
+          carbs: num(raw.AMT_NUM6 ?? raw.AMT_NUM7) * factor,
+          sugar: raw.AMT_NUM7 != null && raw.AMT_NUM7 !== '' ? num(raw.AMT_NUM7) * factor : undefined,
+          fiber: raw.AMT_NUM8 != null && raw.AMT_NUM8 !== '' ? num(raw.AMT_NUM8) * factor : undefined,
+          sodium: raw.AMT_NUM13 != null && raw.AMT_NUM13 !== '' ? num(raw.AMT_NUM13) * factor : undefined,
+        })
+      : cleanMacros({
+          kcal: num(raw.NUTR_CONT1) * factor,
+          carbs: num(raw.NUTR_CONT2) * factor,
+          protein: num(raw.NUTR_CONT3) * factor,
+          fat: num(raw.NUTR_CONT4) * factor,
+          sugar: raw.NUTR_CONT5 != null ? num(raw.NUTR_CONT5) * factor : undefined,
+          sodium: raw.NUTR_CONT6 != null ? num(raw.NUTR_CONT6) * factor : undefined,
+        })
 
   return {
     id: `kr:${code}`,
@@ -229,8 +391,16 @@ async function lookupOffBarcodeDirect(barcode: string, fetchFn: typeof fetch): P
   return normalizeOffProduct({ code: clean, ...body.product })
 }
 
-async function queryMfdsOnce(endpoint: string, query: string, encodedKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
-  const url = `${endpoint}?serviceKey=${encodedKey}&type=json&pageNo=1&numOfRows=20&FOOD_NM_KR=${encodeURIComponent(query)}`
+async function queryMfdsOnce(
+  endpoint: string,
+  query: string,
+  encodedKey: string,
+  fetchFn: typeof fetch,
+  queryParam: string = 'FOOD_NM_KR',
+): Promise<FoodItem[]> {
+  const sep = endpoint.includes('?') ? '&' : '?'
+  const qp = encodeURIComponent(queryParam || 'FOOD_NM_KR')
+  const url = `${endpoint}${sep}serviceKey=${encodedKey}&type=json&pageNo=1&numOfRows=20&${qp}=${encodeURIComponent(query)}`
   const r = await fetchWithRetry(fetchFn, url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(12000) }, 1)
   const text = await r.text()
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
@@ -241,26 +411,26 @@ async function queryMfdsOnce(endpoint: string, query: string, encodedKey: string
       || 'XML error'
     throw new Error(msg.trim())
   }
-  const body = JSON.parse(text) as { header?: { resultCode?: string; resultMsg?: string } }
-  if (body?.header?.resultCode && body.header.resultCode !== '00') {
-    throw new Error(body.header.resultMsg || `Code ${body.header.resultCode}`)
+  const body = JSON.parse(text) as { header?: { resultCode?: string; resultMsg?: string }; response?: { header?: { resultCode?: string; resultMsg?: string } } }
+  const hdr = body?.header || body?.response?.header
+  if (hdr?.resultCode && hdr.resultCode !== '00' && hdr.resultCode !== '03') {
+    throw new Error(hdr.resultMsg || `Code ${hdr.resultCode}`)
   }
   return extractMfdsRows(body)
     .map(normalizeMfdsItem)
     .filter((x): x is FoodItem => x !== null)
 }
 
-async function searchMfdsDirect(query: string, apiKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
-  const encoded = encodeMfdsKey(apiKey)
-  if (!encoded) return []
+async function queryMfdsSource(source: MfdsDbSource, query: string, encodedKey: string, fetchFn: typeof fetch): Promise<FoodItem[]> {
+  const endpoints = source.id === 'mfds-v3' ? [source.endpoint, MFDS_V2_FALLBACK] : [source.endpoint]
   let lastErr: Error | null = null
-  for (const endpoint of MFDS_ENDPOINTS) {
+  for (const endpoint of endpoints) {
     try {
-      let items = await queryMfdsOnce(endpoint, query, encoded, fetchFn)
-      // MFDS FOOD_NM_KR is strict about spaces/modifiers; retry with the core token if 0 results.
+      let items = await queryMfdsOnce(endpoint, query, encodedKey, fetchFn, source.queryParam)
+      // MFDS FOOD_NM_KR / foodNm is strict about spaces/modifiers; retry with the core token if 0 results.
       if (!items.length && query.includes(' ')) {
         const tokens = query.split(/\s+/).filter(t => t.length >= 2).sort((a, b) => b.length - a.length)
-        if (tokens[0]) items = await queryMfdsOnce(endpoint, tokens[0], encoded, fetchFn)
+        if (tokens[0]) items = await queryMfdsOnce(endpoint, tokens[0], encodedKey, fetchFn, source.queryParam)
       }
       return items
     } catch (e) {
@@ -268,6 +438,32 @@ async function searchMfdsDirect(query: string, apiKey: string, fetchFn: typeof f
     }
   }
   throw lastErr || new Error('mfds-error')
+}
+
+async function searchMfdsDirect(
+  query: string,
+  apiKey: string,
+  fetchFn: typeof fetch,
+  dbSources?: MfdsDbSource[],
+): Promise<FoodItem[]> {
+  const encoded = encodeMfdsKey(apiKey)
+  if (!encoded) return []
+  const active = (dbSources || getMfdsDbSources()).filter(s => s.enabled && s.endpoint)
+  const targets = active.length ? active : MFDS_DB_PRESETS.slice(0, 1)
+  const settled = await Promise.allSettled(targets.map(src => queryMfdsSource(src, query, encoded, fetchFn)))
+  const items: FoodItem[] = []
+  let okCount = 0
+  let firstErr: Error | null = null
+  for (const res of settled) {
+    if (res.status === 'fulfilled') {
+      okCount++
+      items.push(...res.value)
+    } else if (!firstErr) {
+      firstErr = res.reason instanceof Error ? res.reason : new Error(String(res.reason || 'mfds-error'))
+    }
+  }
+  if (okCount === 0 && firstErr) throw firstErr
+  return dedupeFoods(items)
 }
 
 function dedupeFoods(list: FoodItem[]): FoodItem[] {

@@ -6537,5 +6537,13 @@ export default {
   "Could not analyze meal photo.": "식사 사진을 분석하지 못했습니다.",
   "Estimated meal total": "예상 식사 합계",
   "Add item": "음식 항목 추가",
-  "Logged {0} food item(s) from meal photo": "식사 사진에서 {0}개 음식을 기록했습니다"
+  "Logged {0} food item(s) from meal photo": "식사 사진에서 {0}개 음식을 기록했습니다",
+  'Add DB': 'DB 추가',
+  'Added DB source': 'DB 소스가 추가되었습니다',
+  'Apply on data.go.kr': '공공데이터포털 활용신청',
+  'DB name (e.g. Processed food DB)': 'DB 이름 (예: 가공식품 표준DB)',
+  'Enter a valid endpoint URL (https://...)': '올바른 End Point URL(https://...)을 입력하세요',
+  'MFDS DB sources': '연결된 공공데이터 DB',
+  'Query param (foodNm or FOOD_NM_KR)': '검색 파라미터 (foodNm 또는 FOOD_NM_KR)',
+  'Removed DB source': 'DB 소스가 삭제되었습니다',
 }

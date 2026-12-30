@@ -12,6 +12,7 @@ import {
   saveSupplementCompare, saveSupplementItem, scaleNutrientsForRda,
   searchDsldSupplements, supplementUnitCost, syncSupplementNotifications,
 } from '../lib/nutrition/supplements.ts'
+import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Switch, TextField } from './ui.jsx'
 
@@ -295,9 +296,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
                 : t('Upload screenshots (price + nutrition)')}
           </Button>
           <div className="nut-action-row">
-            <Button size="sm" variant="ghost" icon="key" onClick={() => setKeyOpen(o => !o)} style={{ flex: 1, ...(hasKey ? { color: 'var(--green)' } : {}) }}>
-              {hasKey ? t('Gemini OK') : t('Gemini key')}
-            </Button>
+            <GeminiKeyButton hasKey={hasKey} onClick={() => setKeyOpen(o => !o)} style={{ flex: 1 }} />
           </div>
         </div>
         {photos.length > 0 && (
@@ -321,15 +320,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
       </div>
 
       {keyOpen && (
-        <div className="nut-upload-box" style={{ borderStyle: 'solid' }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>
-            {t('Get a free key at aistudio.google.com to auto-read screenshots without a server.')}
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            <TextField type="password" value={keyDraft} onChange={e => setKeyDraft(e.target.value)} placeholder="AIza..." style={{ flex: 1 }} />
-            <Button size="sm" variant="primary" onClick={saveGeminiKey}>{t('Save')}</Button>
-          </div>
-        </div>
+        <GeminiKeyPanel hasKey={hasKey} draft={keyDraft} onDraftChange={setKeyDraft} onSave={saveGeminiKey} />
       )}
 
       {/* Live active-ingredient cost banner */}
