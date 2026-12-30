@@ -769,10 +769,13 @@ public class HealthConnectPlugin extends Plugin {
      */
     @PluginMethod
     public void readSleepSessions(PluginCall call) {
-        if (!available()) { call.reject("unavailable", "unavailable"); return; }
-        long now = System.currentTimeMillis();
-        long since = call.getLong("since", now - 7L * 24 * 3600 * 1000);
-        io.execute(() -> {
+        if (!"available".equals(sdkStatus())) {
+            call.reject("Health Connect is not available", "unavailable");
+            return;
+        }
+        Long sinceArg = millis(call, "since");
+        long since = sinceArg != null ? sinceArg : (System.currentTimeMillis() - 7L * 24 * 3600_000L);
+        worker.execute(() -> {
             try {
                 Set<String> got = granted();
                 JSObject perms = new JSObject();
