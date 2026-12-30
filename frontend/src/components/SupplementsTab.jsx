@@ -8,10 +8,10 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import {
-  SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, categoryMetaOf, dailyMicronutrientSummary,
-  deleteSupplementCompare, deleteSupplementItem, supplementCompareOf, supplementDayOf,
-  supplementInventoryOf, supplementStockEstimate, supplementUnitCost,
-  syncSupplementNotifications, toggleSupplementTaken,
+  SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, calibrateSupplementStock, categoryMetaOf,
+  dailyMicronutrientSummary, deleteSupplementCompare, deleteSupplementItem,
+  supplementCompareOf, supplementDayOf, supplementInventoryOf, supplementStockEstimate,
+  supplementUnitCost, syncSupplementNotifications, toggleSupplementTaken,
 } from '../lib/nutrition/supplements.ts'
 import {
   INJECTION_SITES, MED_CONDITION_TAGS, MEDICATION_PRESETS, deleteMedication,
@@ -23,6 +23,38 @@ import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
 
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
+
+function SupplementCalibrateSheet({ item, est, close }) {
+  const [openRem, setOpenRem] = useState(est.openBottleRemaining)
+  const [spares, setSpares] = useState(est.unopenedBottles)
+  const save = () => {
+    useStore.getState().update(s => {
+      calibrateSupplementStock(s, item.id, Math.max(0, openRem || 0), Math.max(0, spares || 0))
+    })
+    useUI.getState().toast(t('Updated remaining stock'))
+    close()
+  }
+  return (
+    <>
+      <h3>{t('Calibrate stock')}</h3>
+      <div className="small muted" style={{ marginBottom: 10 }}>{item.name}</div>
+      <div className="nut-grid2" style={{ marginBottom: 14 }}>
+        <label className="nut-field">
+          <span>{t('Open bottle remaining ({0})', t('units'))}</span>
+          <NumberField className="field" decimal value={openRem} onChange={v => setOpenRem(v || 0)} />
+        </label>
+        <label className="nut-field">
+          <span>{t('Unopened bottles')}</span>
+          <NumberField className="field" decimal={false} value={spares} onChange={v => setSpares(Math.max(0, v || 0))} />
+        </label>
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <Button variant="tinted" onClick={close} style={{ flex: 1 }}>{t('Cancel')}</Button>
+        <Button variant="primary" onClick={save} style={{ flex: 1 }}>{t('Save')}</Button>
+      </div>
+    </>
+  )
+}
 
 function MedicationFormSheet({ editMed = null, close }) {
   const isEdit = Boolean(editMed?.id)
@@ -226,6 +258,9 @@ export function SupplementsTab({ iso }) {
   const openLogDose = (med, recSite) => {
     useUI.getState().openSheet(close => <LogDoseSheet med={med} recommendedSite={recSite} close={close} />)
   }
+  const openCalibrate = (item, est) => {
+    useUI.getState().openSheet(close => <SupplementCalibrateSheet item={item} est={est} close={close} />)
+  }
 
   const toggleTaken = id => {
     useStore.getState().update(s => { toggleSupplementTaken(s, iso, id) })
@@ -246,7 +281,7 @@ export function SupplementsTab({ iso }) {
           options={[
             { value: 'schedule', label: t('Schedule & Meds') },
             { value: 'stock', label: t('Stock') },
-            { value: 'compare', label: t('Value compare') },
+            { value: 'compare', label: t('Cost value') },
           ]}
         />
       </div>
@@ -560,6 +595,11 @@ export function SupplementsTab({ iso }) {
                         </div>
                         <div className="nut-bar-track" aria-hidden="true">
                           <div className="nut-bar-fill" style={{ width: est.openBottlePct + '%', background: low ? 'var(--orange)' : 'var(--teal)' }} />
+                        </div>
+                        <div className="row" style={{ gap: 6, marginTop: 8 }}>
+                          <Button size="sm" variant="tinted" onClick={() => openCalibrate(item, est)} style={{ flex: 1 }}>
+                            {t('Calibrate')}
+                          </Button>
                         </div>
                       </div>
                     )

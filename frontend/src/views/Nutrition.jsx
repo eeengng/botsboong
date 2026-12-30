@@ -15,6 +15,7 @@ import {
   shiftISO, updateMealGrams,
 } from '../lib/nutrition/diary.ts'
 import { FoodSearchSheet } from '../components/FoodSearchSheet.jsx'
+import { MealPhotoSheet } from '../components/MealPhotoSheet.jsx'
 import { NutritionSettingsSheet } from '../components/NutritionSettingsSheet.jsx'
 import { ProteinInventoryTab } from '../components/ProteinInventoryTab.jsx'
 import { ProteinCompareTab } from '../components/ProteinCompareTab.jsx'
@@ -101,6 +102,12 @@ export default function Nutrition() {
   const openAdd = (slot = 'lunch') => {
     useUI.getState().openSheet(close => (
       <FoodSearchSheet iso={iso} initialSlot={slot} close={close} />
+    ))
+  }
+
+  const openMealPhoto = (slot = 'lunch') => {
+    useUI.getState().openSheet(close => (
+      <MealPhotoSheet iso={iso} initialSlot={slot} close={close} />
     ))
   }
 
@@ -276,7 +283,12 @@ export default function Nutrition() {
           <Button variant="primary" icon="plus" onClick={() => openAdd('lunch')} style={{ flex: 1, whiteSpace: 'nowrap' }}>
             {t('Add food')}
           </Button>
-          <Button variant="tinted" onClick={copyYesterday} style={{ width: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          <Button variant="tinted" icon="camera" onClick={() => openMealPhoto('lunch')} style={{ width: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            {t('Meal photo')}
+          </Button>
+        </div>
+        <div style={{ marginTop: 6 }}>
+          <Button size="sm" variant="ghost" onClick={copyYesterday} style={{ width: '100%' }}>
             {t('Copy yesterday')}
           </Button>
         </div>

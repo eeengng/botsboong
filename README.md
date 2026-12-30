@@ -6,7 +6,7 @@
 
 구독 없음 · 광고 없음 · 개인정보 수집 없음 · Android 네이티브 앱 & 셀프호스팅 지원
 
-[📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [📋 버전별 업데이트 내역](docs/RELEASE_NOTES.md) · [🏷️ GitHub Releases & APK 다운로드](https://github.com/eeengng/botsboong/releases) · [📄 라이선스 (AGPL-3.0)](LICENSE)
+[🌐 iOS / 웹 PWA 바로 실행](https://eeengng.github.io/botsboong/) · [📖 상세 워크플로우 가이드](docs/NUTRITION_WORKFLOW.md) · [🏷️ GitHub Releases & APK/IPA 다운로드](https://github.com/eeengng/botsboong/releases) · [📄 라이선스 (AGPL-3.0)](LICENSE)
 
 </div>
 
@@ -46,19 +46,21 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.4.6](https://github.com/eeengng/botsboong/releases/tag/v1.4.6)** *(최신)* | **타이핑 즉시 0ms 한국 핵심 식품 표시 & OFF 지연 차단** · **MFDS `키 발급 바로가기 ↗` 링크** · **검색바 카메라(영양성분표 OCR) 전환** · **단성비 비교 카드 수정(✏️)** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.6) |
-| **[v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5)** | **식약처 MFDS v03(`FoodNtrCpntDbInfo03`) 지원 & 탄수화물(`AMT_NUM6`) 필드 교정** · **내장 한국 핵심 식품 65종 오프라인 DB(0ms)** · **검색 자동 재시도·캐시·오류 표시** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) |
-| **[v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4)** | **Android APK 고정 서명 키 & 자동 증가 `versionCode` 패치** *(이번 버전부터 이후 업데이트 시 데이터 유지하며 바로 덮어쓰기 설치 가능)* | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) |
-| **[v1.4.3](https://github.com/eeengng/botsboong/releases/tag/v1.4.3)** | **프로틴 중복 키 정규화 강화(브랜드 포함 제품명 대응)** · **프로틴 재고 사후 수정(✏️) & 기존 항목 수동 병합** · **유청/대두 섹션 접기·펼치기 토글** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.3) |
-| **[v1.4.2](https://github.com/eeengng/botsboong/releases/tag/v1.4.2)** | **음식 즐겨찾기(★) 0ms 즉시 로드 & 1탭 기록** · **내 음식 등록 시 영양성분표 사진 업로드 → 이름·영양성분 자동 추출(Gemini)** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.2) |
-| **[v1.4.1](https://github.com/eeengng/botsboong/releases/tag/v1.4.1)** | **앱 내 식약처(MFDS) API 키 직접 등록 (음식 검색 · 식단 설정)** · **모바일 APK 단독(서버 없이) `apis.data.go.kr` 네이티브 직접 검색 지원** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.1) |
-| **[v1.4.0](https://github.com/eeengng/botsboong/releases/tag/v1.4.0)** | **유청단백·대두단백 섹션 분리 (재고·단성비)** · **보유 프로틴 총 중량(g) 요약 바** · **스마트 중복 재고 통합(`초콜릿` vs `초콜릿 풍미` 등) & 기존 중복 1탭 병합** · **단성비 탭 구매 건별 독립 비교** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.0) |
-| **[v1.3.2](https://github.com/eeengng/botsboong/releases/tag/v1.3.2)** | **한글 운동명 ID 충돌 수정 (`랫 풀다운` 덮어쓰기 해결)** · **한국어 Hevy·기본 운동 88종 1:1 카탈로그 자동 매칭 & 부위 인식** · **유산소/시간 루틴 `undefined` 표시 수정** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.2) |
-| **[v1.3.1](https://github.com/eeengng/botsboong/releases/tag/v1.3.1)** | **한국어 Hevy CSV 날짜(`26 12월 2026, 19:59` 등) 파싱 수정** · **긴 한글 UI 키·버튼 라벨 간결화 & 모바일 컴팩트·미니멀 정렬 개선** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.1) |
-| **[v1.3.0](https://github.com/eeengng/botsboong/releases/tag/v1.3.0)** | **GitHub Release별 `.apk` 자동 첨부** · **프로틴 다중 스크린샷(2장 이상) 동시 업로드/인식** · **1통 단위 개별 소모량 추적 (`현재 통 잔량 + 미개봉 N통`)** · **동일 제품 재구매 시 기존 재고 자동 합산** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.0) |
-| **[v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** | **`Botsboong Helper` 리브랜딩** · **체성분 추적 대시보드** (감량 퀄리티 리포트·샤오미/인바디 Gemini 사진 자동 추출·5대 KPI·주차별 궤적·CSV) · **타 앱 운동기록 임포트 시 최근 주차 루틴 자동 추가** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
-| **[v1.1.0](https://github.com/eeengng/botsboong/releases/tag/v1.1.0)** | GitHub Actions CI 안정화 (`gradlew` 실행 권한·`paths-filter` 수정) · 한국어 중심 `README.md` 개편 | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.1.0) |
-| **[v1.0.0](https://github.com/eeengng/botsboong/releases/tag/v1.0.0)** | 운동 × 식단 통합 MVP (식약처 MFDS·Open Food Facts·바코드 스캔·동적 운동 칼로리) · 프로틴 재고 추정 & 무료 Gemini 스크린샷 인식 · **단성비(단백질 20g당 가격) 비교 탭** · 30일 체중×섭취 차트 · AI 코치/MCP 연동 · Android APK 자동 빌드 CI | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.0.0) |
+| **[v1.8.0](https://github.com/eeengng/botsboong/releases/tag/v1.8.0)** *(최신)* | **식사 사진 AI 분석 (Gemini 음식·중량 추론 → 확인·수정 후 등록)** · **영양제 보유중 `보정` 기능 추가** · **영양제 가성비 탭 명칭 변경(`가성비`)** · **README & 전체 릴리스 노트 최신화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.0) |
+| **[v1.7.1](https://github.com/eeengng/botsboong/releases/tag/v1.7.1)** | **어제 식단 복사 실행 취소(롤백)** · **헬스 커넥트 유산소 세션 재선택 허용** · **영양제 1통 단위 재고(`개봉 통 + 미개봉 통`)** · **영양 탭 좌우 스와이프 전환** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.7.1) |
+| **[v1.7.0](https://github.com/eeengng/botsboong/releases/tag/v1.7.0)** | **갤럭시 핏/삼성 헬스 → 헬스 커넥트 유산소 루틴 연동 (`HC 불러오기`, 심박수 Zone 1~5·속도·케이던스·칼로리)** · **한글 버튼 세로 줄바꿈 전역 수정** · **영양제 스케줄 상단 고정** · **성능·메모리 리팩토링** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.7.0) |
+| **[v1.6.1](https://github.com/eeengng/botsboong/releases/tag/v1.6.1)** | **프로틴 탭 통합(`식단 \| 단백질 \| 영양제`)** · **영양제 26종 라벨 OCR & 복용 수량별 권장량(RDA/UL) 실시간 비교** · **영양제 스케줄 수정/삭제 강화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.6.1) |
+| **[v1.6.0](https://github.com/eeengng/botsboong/releases/tag/v1.6.0)** | **영양제 통합 관리(NIH DSLD 20만+ 검색·재고·가성비·복용 알림)** · **GLP-1 약제(마운자로·위고비) 주간 스케줄 & 주사 부위 로테이션** · **식단 간식 슬롯 추가/순서 변경 & 용량(Amount) 버튼 커스텀** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.6.0) |
+| **[v1.5.0](https://github.com/eeengng/botsboong/releases/tag/v1.5.0)** | **체성분 OCR 골격근량(SMM) 오인식 방지** · **OCR 추출값 저장 전 검토·수정** · **기존 체성분 기록 수정/삭제** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.5.0) |
+| **[v1.4.9](https://github.com/eeengng/botsboong/releases/tag/v1.4.9)** | **iOS/웹 PWA 공식 배포(`eeengng.github.io/botsboong`)** · **iOS Unsigned IPA 자동 빌드(SideStore/AltStore)** · **체성분 OCR 카드 간결화** | [릴리즈 · PWA/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.4.9) |
+| **[v1.4.8](https://github.com/eeengng/botsboong/releases/tag/v1.4.8)** | **프로틴/음식 OCR 버튼 2단 개편(텍스트 넘침 해결)** · **폼 숫자 입력칸 스타일 통일** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.8) |
+| **[v1.4.7](https://github.com/eeengng/botsboong/releases/tag/v1.4.7)** | **정식 서명 Release APK(`assembleSideloadRelease`) 전환** *(v1+v2 이중 서명, ARM 전용 -12MB 경량화, 원활한 덮어쓰기 업데이트)* | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.7) |
+| **[v1.4.6](https://github.com/eeengng/botsboong/releases/tag/v1.4.6)** | **0ms 한국 핵심 식품 즉시 표시** · **MFDS `키 발급 바로가기 ↗`** · **검색창 영양성분표 OCR 카메라 전환** · **단성비 카드 수정** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.6) |
+| **[v1.4.5](https://github.com/eeengng/botsboong/releases/tag/v1.4.5)** | **식약처 MFDS v03 지원 & 탄수화물 필드 교정** · **내장 한국 핵심 식품 65종 오프라인 DB** · **검색 재시도·캐시** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.5) |
+| **[v1.4.4](https://github.com/eeengng/botsboong/releases/tag/v1.4.4)** | **Android APK 고정 서명 키 & 자동 증가 `versionCode` 패치** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.4) |
+| **[v1.4.0 ~ v1.4.3](https://github.com/eeengng/botsboong/releases/tag/v1.4.3)** | **유청/대두 섹션 토글** · **프로틴 사후 수정·수동 병합** · **음식 즐겨찾기(★) & 내 음식 사진 OCR** · **기기 로컬 MFDS 키 등록** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.4.3) |
+| **[v1.3.0 ~ v1.3.2](https://github.com/eeengng/botsboong/releases/tag/v1.3.2)** | **Release APK 자동 배포** · **프로틴 다중 사진 OCR & 1통 단위 재고** · **한글 Hevy CSV & 88종 1:1 운동 매칭** | [릴리즈 · APK](https://github.com/eeengng/botsboong/releases/tag/v1.3.2) |
+| **[v1.0.0 ~ v1.2.0](https://github.com/eeengng/botsboong/releases/tag/v1.2.0)** | **운동 × 식단 통합 MVP** · **Botsboong Helper 리브랜딩** · **체성분 대시보드** · **최근 주차 루틴 자동 추출** | [릴리즈 보기](https://github.com/eeengng/botsboong/releases/tag/v1.2.0) |
 
 ---
 
@@ -78,13 +80,11 @@ flowchart LR
 
 ---
 
-## 📱 Android 앱(`.apk`) 다운로드 및 설치
+## 📱 앱 설치 및 실행 (Android · iOS · 웹 PWA)
 
-PC에 별도 개발 도구를 설치하지 않아도 **GitHub Releases**에서 버전별 Android APK를 바로 내려받을 수 있습니다.
-
-1. **[GitHub Releases 페이지](https://github.com/eeengng/botsboong/releases)**에서 원하는 버전(최신 `v1.4.6`)을 선택합니다.
-2. 하단 **Assets**에서 **`BotsboongHelper-v1.4.6-android.apk`** 파일을 바로 다운로드해 Android 휴대폰에 설치합니다. *(압축 해제 불필요, 서버 없이 단독 오프라인 모드로 바로 사용 가능)*
-3. 개발 중인 최신 `main` 브랜치 빌드가 필요하다면 **[Actions → Build Android Debug APK](https://github.com/eeengng/botsboong/actions/workflows/android-debug.yml)** 의 Artifacts에서도 받을 수 있습니다.
+- **🌐 iOS / 웹 PWA (즉시 실행):** **[https://eeengng.github.io/botsboong/](https://eeengng.github.io/botsboong/)** *(아이폰 Safari → 공유 → 홈 화면에 추가)*
+- **🤖 Android 정식 서명 Release APK:** **[GitHub Releases](https://github.com/eeengng/botsboong/releases)** 최신 버전(`v1.8.0`) Assets에서 **`BotsboongHelper-v1.8.0-android.apk`** 다운로드
+- **🍎 iOS Unsigned IPA (SideStore/AltStore):** Releases Assets에서 **`BotsboongHelper-v1.8.0-ios-unsigned.ipa`** 다운로드
 
 ---
 

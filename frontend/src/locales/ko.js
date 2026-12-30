@@ -6523,5 +6523,19 @@ export default {
   "Indoor cycling": "실내 사이클",
   "Rowing machine": "로잉 머신",
   "Refresh": "새로고침",
-  "Undid copied meals": "복사한 식단을 되돌렸습니다"
+  "Undid copied meals": "복사한 식단을 되돌렸습니다",
+  "Cost value": "가성비",
+  "Open bottle remaining ({0})": "개봉 통 남은 수량 ({0})",
+  "Unopened bottles": "미개봉 통 수",
+  "Meal photo": "식사 사진",
+  "Meal photo AI": "식사 사진 AI 분석",
+  "Upload meal photo": "식사 사진 업로드",
+  "Analyzing meal photo...": "식사 사진 분석 중...",
+  "Add more meal photos ({0})": "식사 사진 추가 ({0}장)",
+  "Review estimated foods and weights below before logging.": "추론된 음식과 중량을 확인·수정한 뒤 식단에 등록해 주세요.",
+  "Add a free Gemini API key to estimate foods and weights from meal photos.": "식사 사진에서 음식과 중량을 추론하려면 무료 Gemini API 키를 등록해 주세요.",
+  "Could not analyze meal photo.": "식사 사진을 분석하지 못했습니다.",
+  "Estimated meal total": "예상 식사 합계",
+  "Add item": "음식 항목 추가",
+  "Logged {0} food item(s) from meal photo": "식사 사진에서 {0}개 음식을 기록했습니다"
 }

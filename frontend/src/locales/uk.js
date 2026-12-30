@@ -6520,5 +6520,19 @@ export default {
   "Indoor cycling": "Indoor cycling",
   "Rowing machine": "Rowing machine",
   "Refresh": "Refresh",
-  "Undid copied meals": "Undid copied meals"
+  "Undid copied meals": "Undid copied meals",
+  "Cost value": "Cost value",
+  "Open bottle remaining ({0})": "Open bottle remaining ({0})",
+  "Unopened bottles": "Unopened bottles",
+  "Meal photo": "Meal photo",
+  "Meal photo AI": "Meal photo AI",
+  "Upload meal photo": "Upload meal photo",
+  "Analyzing meal photo...": "Analyzing meal photo...",
+  "Add more meal photos ({0})": "Add more meal photos ({0})",
+  "Review estimated foods and weights below before logging.": "Review estimated foods and weights below before logging.",
+  "Add a free Gemini API key to estimate foods and weights from meal photos.": "Add a free Gemini API key to estimate foods and weights from meal photos.",
+  "Could not analyze meal photo.": "Could not analyze meal photo.",
+  "Estimated meal total": "Estimated meal total",
+  "Add item": "Add item",
+  "Logged {0} food item(s) from meal photo": "Logged {0} food item(s) from meal photo"
 }

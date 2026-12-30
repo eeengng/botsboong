@@ -209,6 +209,31 @@ export function deleteSupplementItem(s: Partial<State>, id: string, now: number 
   s.supplementInventory[id] = { id, archived: true, _ts: now }
 }
 
+/** Calibrates remaining supplement count (open bottle remaining + unopened spare bottles). */
+export function calibrateSupplementStock(
+  s: Partial<State>,
+  id: string,
+  openBottleRemaining: number,
+  unopenedBottles: number = 0,
+  now: number = Date.now(),
+): SupplementInventoryItem | null {
+  if (!isMap(s.supplementInventory) || !s.supplementInventory[id]) return null
+  const item = s.supplementInventory[id]!
+  const bottleCount = Math.max(1, Math.round(Number(item.bottleCount) || 1))
+  const countPerBottle = Math.max(1, Math.round(Number(item.countPerBottle) || (Number(item.totalCount) || 60) / bottleCount))
+  const openRem = Math.max(0, r1(Number(openBottleRemaining) || 0))
+  const spares = Math.max(0, Math.round(Number(unopenedBottles) || 0))
+  const totalRem = r1(openRem + spares * countPerBottle)
+  const next: SupplementInventoryItem = {
+    ...item,
+    calibratedRemainingCount: totalRem,
+    calibratedAt: now,
+    _ts: now,
+  }
+  s.supplementInventory[id] = next
+  return next
+}
+
 export function saveSupplementCompare(
   s: Partial<State>,
   input: Omit<SupplementCompareItem, 'id' | '_ts'> & { id?: string },
@@ -292,17 +317,19 @@ export function supplementStockEstimate(
   const servingCount = Math.max(0.5, Number(item.servingCount) || 1)
   const purchasedDate = item.purchasedDate || '2000-01-01'
 
+  const calIso = item.calibratedAt ? new Date(item.calibratedAt).toISOString().slice(0, 10) : null
   let loggedServings = 0
   if (isMap(S?.supplementDays)) {
     for (const [iso, day] of Object.entries(S.supplementDays)) {
-      if (iso < purchasedDate || !day || !isMap(day.taken)) continue
+      if (calIso ? iso <= calIso : iso < purchasedDate) continue
+      if (!day || !isMap(day.taken)) continue
       const n = Number(day.taken[item.id]) || 0
       if (n > 0) loggedServings += n
     }
   }
   const consumedCount = r1(loggedServings * servingCount)
   const baseRemaining = item.calibratedRemainingCount != null
-    ? Number(item.calibratedRemainingCount)
+    ? Math.max(0, Number(item.calibratedRemainingCount) - consumedCount)
     : Math.max(0, totalCount - consumedCount)
   const remainingCount = Math.max(0, r1(baseRemaining))
 

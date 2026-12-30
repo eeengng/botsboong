@@ -553,3 +553,96 @@ export async function parseFoodImages(
   }
   return { mode: 'error', parsed: {}, message: lastErr || 'gemini-failed' }
 }
+
+export interface MealPhotoFoodDraft {
+  name: string
+  grams: number
+  per100g: Macros
+}
+
+export interface ParseMealPhotoResult {
+  mode: 'ai' | 'unconfigured' | 'error'
+  items?: MealPhotoFoodDraft[]
+  message?: string
+}
+
+const MEAL_PHOTO_PROMPT = [
+  'Analyze this meal photo (Korean or international food). Identify EVERY distinct food item visible on the plate/table.',
+  'Estimate each item\'s realistic eaten weight in grams ("grams") and nutrition per 100g ("kcalPer100g", "proteinPer100g", "carbsPer100g", "fatPer100g").',
+  'Return ONLY a single JSON object (no markdown):',
+  '{"items":[{"name":string,"grams":number,"kcalPer100g":number,"proteinPer100g":number,"carbsPer100g":number,"fatPer100g":number}]}.',
+  'Use natural Korean food names when the dish is Korean or everyday food (e.g. "현미밥", "닭가슴살 구이", "배추김치", "계란후라이").',
+  'If multiple photos are provided, combine all visible foods without duplicating the same dish.',
+].join(' ')
+
+const MEAL_PHOTO_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest']
+
+/** Uses free Gemini BYOK Vision to infer foods, estimated gram portions, and per-100g macros from meal photo(s). */
+export async function parseMealPhotoImages(
+  files: File[],
+  opts: { geminiApiKey?: string; fetchFn?: typeof fetch } = {},
+): Promise<ParseMealPhotoResult> {
+  const fetchFn = opts.fetchFn || globalThis.fetch
+  const apiKey = (opts.geminiApiKey || (await getVisionApiKey()) || '').trim()
+  if (!apiKey) return { mode: 'unconfigured' }
+  if (!files.length) return { mode: 'error', message: 'no-files' }
+
+  const parts: Record<string, unknown>[] = [{ text: MEAL_PHOTO_PROMPT }]
+  for (const f of files.slice(0, 4)) {
+    const { base64, mimeType } = await fileToCompactBase64(f)
+    parts.push({ inline_data: { mime_type: mimeType, data: base64 } })
+  }
+
+  let lastError = 'network-error'
+  for (const model of MEAL_PHOTO_MODELS) {
+    try {
+      const r = await fetchFn(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+          }),
+        },
+      )
+      if (!r.ok) {
+        let detail = ''
+        try {
+          const e = (await r.json()) as { error?: { message?: string } }
+          detail = e?.error?.message || ''
+        } catch { /* ignore */ }
+        lastError = `HTTP ${r.status}${detail ? ': ' + detail.slice(0, 120) : ''}`
+        if (r.status === 404 || r.status === 429 || r.status >= 500) continue
+        return { mode: 'error', message: lastError }
+      }
+      const body = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+      const text = body?.candidates?.[0]?.content?.parts?.map(p => p?.text || '').join('') || ''
+      let raw: { items?: Record<string, unknown>[] } = {}
+      try { raw = JSON.parse(text) } catch {
+        const m = /\{[\s\S]*\}/.exec(text)
+        if (m) try { raw = JSON.parse(m[0]) } catch { raw = {} }
+      }
+      const rawItems = Array.isArray(raw.items) ? raw.items : []
+      const items: MealPhotoFoodDraft[] = []
+      for (const it of rawItems) {
+        const name = String(it?.name || '').trim().slice(0, 100)
+        if (!name) continue
+        const grams = Math.max(1, Math.round(Number(it?.grams) || 100))
+        const per100g = cleanMacros({
+          kcal: num(it?.kcalPer100g ?? it?.kcal),
+          protein: num(it?.proteinPer100g ?? it?.protein),
+          carbs: num(it?.carbsPer100g ?? it?.carbs),
+          fat: num(it?.fatPer100g ?? it?.fat),
+        })
+        items.push({ name, grams, per100g })
+      }
+      if (!items.length) return { mode: 'error', message: 'no-foods-detected' }
+      return { mode: 'ai', items }
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'network-error'
+    }
+  }
+  return { mode: 'error', message: lastError }
+}
