@@ -9,7 +9,7 @@ import {
 } from './diary.ts'
 import {
   inferMfdsQueryParam, lookupBarcode, normalizeMfdsItem, normalizeOffProduct,
-  parseFoodImages, parseServingGrams, searchFoods,
+  parseFoodImages, parseServingGrams, searchFoods, testMfdsDbConnection,
 } from './food-client.ts'
 import type { FoodItem, State } from '../../types/model.ts'
 
@@ -216,6 +216,28 @@ describe('food-client (Korean MFDS + Open Food Facts)', () => {
     })
     expect(inferMfdsQueryParam('https://api.data.go.kr/openapi/tn_pubr_public_nutri_process_info_api')).toBe('foodNm')
     expect(inferMfdsQueryParam('https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03')).toBe('FOOD_NM_KR')
+  })
+
+  it('verifies MFDS DB connection before enabling (no_key, ok, unapproved)', async () => {
+    const src = { id: 'std-food', endpoint: 'https://api.data.go.kr/openapi/tn_pubr_public_nutri_food_info_api', queryParam: 'foodNm' }
+    const noKey = await testMfdsDbConnection(src, { apiKey: '' })
+    expect(noKey.ok).toBe(false)
+    expect(noKey.reason).toBe('no_key')
+
+    const okFetch = vi.fn(async () => new Response(JSON.stringify({
+      response: { header: { resultCode: '00', resultMsg: 'NORMAL SERVICE.' }, body: { items: [{ foodNm: '밥' }] } },
+    }), { status: 200 })) as unknown as typeof fetch
+    const okRes = await testMfdsDbConnection(src, { apiKey: 'test-key', fetchFn: okFetch })
+    expect(okRes.ok).toBe(true)
+    expect(okRes.sampleCount).toBe(1)
+
+    const unapprovedFetch = vi.fn(async () => new Response(
+      '<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>',
+      { status: 200 },
+    )) as unknown as typeof fetch
+    const failRes = await testMfdsDbConnection(src, { apiKey: 'test-key', fetchFn: unapprovedFetch })
+    expect(failRes.ok).toBe(false)
+    expect(failRes.reason).toBe('unapproved')
   })
 
   it('normalizes Open Food Facts products and falls back cleanly when server proxy is unavailable', async () => {

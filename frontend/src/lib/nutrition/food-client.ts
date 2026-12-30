@@ -133,9 +133,88 @@ export function saveMfdsDbSources(list: MfdsDbSource[]): MfdsDbSource[] {
   return clean
 }
 
+export function setMfdsDbEnabled(id: string, enabled: boolean): MfdsDbSource[] {
+  const list = getMfdsDbSources().map(s => (s.id === id ? { ...s, enabled } : s))
+  return saveMfdsDbSources(list)
+}
+
 export function toggleMfdsDbSource(id: string): MfdsDbSource[] {
   const list = getMfdsDbSources().map(s => (s.id === id ? { ...s, enabled: !s.enabled } : s))
   return saveMfdsDbSources(list)
+}
+
+export interface MfdsTestResult {
+  ok: boolean
+  reason?: 'no_key' | 'unapproved' | 'cors' | 'error'
+  message?: string
+  sampleCount?: number
+}
+
+/**
+ * Tests whether the user's MFDS API key is approved and can query a specific data.go.kr DB endpoint.
+ * Sends a lightweight 1-row query (`numOfRows=1`); both resultCode '00' and '03' (NO_DATA) confirm connectivity.
+ */
+export async function testMfdsDbConnection(
+  source: Pick<MfdsDbSource, 'id' | 'endpoint' | 'queryParam'>,
+  opts: { apiKey?: string; fetchFn?: typeof fetch } = {},
+): Promise<MfdsTestResult> {
+  const rawKey = (opts.apiKey !== undefined ? opts.apiKey : (await getMfdsApiKey())) || ''
+  const encoded = encodeMfdsKey(rawKey)
+  if (!encoded) return { ok: false, reason: 'no_key' }
+
+  const fetchFn = opts.fetchFn || (nativeFetch as unknown as typeof fetch)
+  const endpoints = source.id === 'mfds-v3' ? [source.endpoint, MFDS_V2_FALLBACK] : [source.endpoint]
+  const qp = encodeURIComponent(source.queryParam || inferMfdsQueryParam(source.endpoint))
+  const isNative = typeof window !== 'undefined' && Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.())
+
+  let lastReason: 'unapproved' | 'cors' | 'error' = 'error'
+  let lastMsg = ''
+
+  for (const endpoint of endpoints) {
+    const sep = endpoint.includes('?') ? '&' : '?'
+    const url = `${endpoint}${sep}serviceKey=${encoded}&type=json&pageNo=1&numOfRows=1&${qp}=${encodeURIComponent('밥')}`
+    try {
+      const r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(10000) })
+      const text = await r.text()
+      if (!r.ok) {
+        lastReason = (r.status === 401 || r.status === 403) ? 'unapproved' : 'error'
+        lastMsg = `HTTP ${r.status}`
+        continue
+      }
+      if (text.trim().startsWith('<')) {
+        const msg = /<returnAuthMsg>([^<]+)<\/returnAuthMsg>/i.exec(text)?.[1]
+          || /<errMsg>([^<]+)<\/errMsg>/i.exec(text)?.[1]
+          || 'XML error'
+        const clean = msg.trim()
+        lastReason = /NOT_REGISTERED|UNREGISTERED|ACCESS_DENIED|UNAUTHORIZED|NO_OPENAPI_SERVICE|LIMITED/i.test(clean)
+          ? 'unapproved'
+          : 'error'
+        lastMsg = clean
+        continue
+      }
+      const body = JSON.parse(text) as { header?: { resultCode?: string; resultMsg?: string }; response?: { header?: { resultCode?: string; resultMsg?: string } } }
+      const hdr = body?.header || body?.response?.header
+      if (hdr?.resultCode && hdr.resultCode !== '00' && hdr.resultCode !== '03') {
+        const msg = String(hdr.resultMsg || `Code ${hdr.resultCode}`).trim()
+        lastReason = /NOT_REGISTERED|UNREGISTERED|ACCESS_DENIED|UNAUTHORIZED|NO_OPENAPI_SERVICE|LIMITED/i.test(msg)
+          ? 'unapproved'
+          : 'error'
+        lastMsg = msg
+        continue
+      }
+      const rows = extractMfdsRows(body)
+      return { ok: true, sampleCount: rows.length }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'network-error'
+      lastMsg = msg
+      if (!isNative && /failed to fetch|networkerror|load failed|cors/i.test(msg)) {
+        lastReason = 'cors'
+      } else {
+        lastReason = 'error'
+      }
+    }
+  }
+  return { ok: false, reason: lastReason, message: lastMsg }
 }
 
 export function addCustomMfdsDbSource(input: { name: string; endpoint: string; queryParam?: string }): MfdsDbSource[] {

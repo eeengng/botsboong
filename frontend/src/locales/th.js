@@ -6557,4 +6557,10 @@ export default {
   'MFDS DB sources': 'MFDS DB sources',
   'Query param (foodNm or FOOD_NM_KR)': 'Query param (foodNm or FOOD_NM_KR)',
   'Removed DB source': 'Removed DB source',
+  'Save your data.go.kr API key first.': 'Save your data.go.kr API key first.',
+  'Approval required on data.go.kr (tap ↗ to apply).': 'Approval required on data.go.kr (tap ↗ to apply).',
+  'Blocked by browser CORS — verify in the mobile app.': 'Blocked by browser CORS — verify in the mobile app.',
+  'Connection failed: {0}': 'Connection failed: {0}',
+  'Connected to {0}': 'Connected to {0}',
+  'Testing...': 'Testing...',
 }

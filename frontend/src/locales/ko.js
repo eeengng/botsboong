@@ -6546,4 +6546,10 @@ export default {
   'MFDS DB sources': '연결된 공공데이터 DB',
   'Query param (foodNm or FOOD_NM_KR)': '검색 파라미터 (foodNm 또는 FOOD_NM_KR)',
   'Removed DB source': 'DB 소스가 삭제되었습니다',
+  'Save your data.go.kr API key first.': '먼저 상단에 공공데이터포털 API 키를 저장해주세요.',
+  'Approval required on data.go.kr (tap ↗ to apply).': '공공데이터포털에서 이 DB의 활용신청 승인이 필요합니다 (↗ 버튼으로 이동).',
+  'Blocked by browser CORS — verify in the mobile app.': '웹 브라우저 보안(CORS)으로 테스트할 수 없습니다. 모바일 앱에서 확인해주세요.',
+  'Connection failed: {0}': '연결 실패: {0}',
+  'Connected to {0}': '{0} 연결 확인됨',
+  'Testing...': '연결 확인 중...',
 }
