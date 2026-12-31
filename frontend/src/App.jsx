@@ -175,6 +175,28 @@ function Shell() {
   useDailyWebdav(ready && !DEMO && !offlineBuild())
   // A circuit's clock that was running before a reload carries on from where it is now.
   useEffect(() => { if (!ready) return; wireCircuit(); restoreCircuit() }, [ready])
+  // Android Share Sheet receiver (Coupang / Naver / iHerb links & screenshots -> ShareImportSheet).
+  useEffect(() => {
+    if (!MOBILE || !ready) return
+    let handle = null
+    let cancelled = false
+    const openShare = share => {
+      if (!share || cancelled) return
+      import('./components/ShareImportSheet.jsx').then(({ ShareImportSheet }) => {
+        if (!cancelled) useUI.getState().openSheet(close => <ShareImportSheet share={share} close={close} />)
+      }).catch(() => {})
+    }
+    import('@capacitor/core').then(async ({ registerPlugin }) => {
+      const ShareImport = registerPlugin('ShareImport')
+      const res = await ShareImport.consumePendingShare().catch(() => null)
+      if (res?.share) openShare(res.share)
+      handle = await ShareImport.addListener('shareReceived', openShare).catch(() => null)
+    }).catch(() => {})
+    return () => {
+      cancelled = true
+      try { handle?.remove?.() } catch { /* */ }
+    }
+  }, [ready])
   // Back from "Sign in with OpenRouter" on the admin card (lib/openrouter-signin.js): the code in
   // the address is traded for the key, which becomes the instance's OpenRouter key. Admin only,
   // English like the rest of the admin card.

@@ -9,7 +9,7 @@ import { todayISO } from '../lib/format.ts'
 import { t } from '../lib/i18n.js'
 import { MOBILE } from '../lib/mobile.js'
 import {
-  deleteSleepRecord, fmtClock, fmtSleepDuration, importHcSleepSessions,
+  computeSleepScore, deleteSleepRecord, fmtClock, fmtSleepDuration, importHcSleepSessions,
   setSleepGoalMin, sleepDailyTotals, sleepGoalMinOf, sleepRecordsOf,
   sleepSummaryStats, upsertSleepRecord,
 } from '../lib/sleep.ts'
@@ -55,6 +55,9 @@ export default function Sleep() {
   const daily = useMemo(() => sleepDailyTotals(records), [records])
   const stats = useMemo(() => sleepSummaryStats(records, goalMin, 7), [records, goalMin])
   const latestDay = daily[daily.length - 1] || null
+  const latestScore = useMemo(() => (latestDay ? computeSleepScore(latestDay, goalMin) : null), [latestDay, goalMin])
+  const scoreColor = g => (g === 'excellent' ? 'var(--green)' : g === 'good' ? 'var(--blue)' : g === 'fair' ? 'var(--orange)' : 'var(--red)')
+  const gradeLabel = g => (g === 'excellent' ? t('Excellent') : g === 'good' ? t('Good') : g === 'fair' ? t('Fair') : t('Poor'))
 
   const chartPoints = useMemo(() => {
     const n = range === '7' ? 7 : range === '14' ? 14 : 30
@@ -160,11 +163,13 @@ export default function Sleep() {
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span className="tag" style={{ color: latestDay.efficiencyPct >= 85 ? 'var(--green)' : 'var(--orange)', background: 'var(--surface-2)' }}>
-                {t('Efficiency')} {latestDay.efficiencyPct}%
-              </span>
+              {latestScore && (
+                <span className="tag" style={{ color: scoreColor(latestScore.grade), background: `color-mix(in srgb, ${scoreColor(latestScore.grade)} 16%, var(--surface-2))`, fontWeight: 700 }}>
+                  {t('{0} pts', String(latestScore.score))} · {gradeLabel(latestScore.grade)}
+                </span>
+              )}
               <div className="small dim" style={{ marginTop: 4 }}>
-                {Math.round((latestDay.totalAsleepMin / goalMin) * 100)}% {t('of goal')}
+                {t('Efficiency')} {latestDay.efficiencyPct}% · {Math.round((latestDay.totalAsleepMin / goalMin) * 100)}% {t('of goal')}
               </div>
             </div>
           </div>
@@ -194,6 +199,19 @@ export default function Sleep() {
               <b>{fmtSleepDuration(latestDay.awakeMin)}</b>
             </div>
           </div>
+
+          {latestScore && latestScore.adviceKeys.length > 0 && (
+            <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 12, background: 'var(--surface-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="small" style={{ fontWeight: 700, color: scoreColor(latestScore.grade) }}>
+                💡 {t('Sleep advice')}
+              </div>
+              {latestScore.adviceKeys.map((a, i) => (
+                <div key={i} className="small muted" style={{ lineHeight: 1.45 }}>
+                  {a.args?.length ? t(a.key, ...a.args) : t(a.key)}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div className="card" style={{ textAlign: 'center', padding: '22px 16px' }}>

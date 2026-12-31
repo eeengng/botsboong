@@ -270,3 +270,80 @@ export function sleepSummaryStats(records: SleepRecord[], goalMin: number = DEFA
     weeklyDebtMin, // negative = sleep debt, positive = surplus
   }
 }
+
+export interface SleepScoreResult {
+  score: number
+  grade: 'excellent' | 'good' | 'fair' | 'poor'
+  deepPct: number | null
+  remPct: number | null
+  adviceKeys: Array<{ key: string; args?: string[] }>
+}
+
+/**
+ * Computes an intuitive 0-100 sleep score and actionable advice based on BJSM (2021)
+ * & AASM benchmarks: duration vs goal (45), sleep efficiency (25), Deep+REM stages (30).
+ */
+export function computeSleepScore(
+  day: Pick<DailySleepSummary, 'totalAsleepMin' | 'efficiencyPct' | 'deepMin' | 'remMin' | 'lightMin' | 'awakeMin'>,
+  goalMin: number = DEFAULT_SLEEP_GOAL_MIN,
+): SleepScoreResult {
+  const asleep = Math.max(0, day.totalAsleepMin || 0)
+  const eff = Math.max(0, Math.min(100, day.efficiencyPct || 0))
+  const durRatio = Math.min(1, asleep / Math.max(180, goalMin || DEFAULT_SLEEP_GOAL_MIN))
+  const durPts = durRatio * 45
+  const effPts = Math.max(0, Math.min(25, ((eff - 65) / 27) * 25))
+
+  const stageAsleep = (day.deepMin || 0) + (day.remMin || 0) + (day.lightMin || 0)
+  let deepPct: number | null = null
+  let remPct: number | null = null
+  let score = 0
+
+  if (stageAsleep > 0) {
+    deepPct = Math.round(((day.deepMin || 0) / stageAsleep) * 100)
+    remPct = Math.round(((day.remMin || 0) / stageAsleep) * 100)
+    // Optimal Deep >= 15% (15 pts), Optimal REM >= 20% (15 pts)
+    const deepPts = Math.min(15, (deepPct / 15) * 15)
+    const remPts = Math.min(15, (remPct / 20) * 15)
+    score = Math.round(Math.max(0, Math.min(100, durPts + effPts + deepPts + remPts)))
+  } else {
+    // No stage breakdown available: rescale duration + efficiency (70 pts) to 100
+    score = Math.round(Math.max(0, Math.min(100, ((durPts + effPts) / 70) * 100)))
+  }
+
+  const grade: SleepScoreResult['grade'] =
+    score >= 85 ? 'excellent' : score >= 70 ? 'good' : score >= 55 ? 'fair' : 'poor'
+
+  const adviceKeys: Array<{ key: string; args?: string[] }> = []
+  const deficitMin = Math.round(goalMin - asleep)
+  if (deficitMin >= 45) {
+    adviceKeys.push({
+      key: 'You slept {0} less than your goal. Try going to bed 30–45 min earlier tonight and avoid excessive training volume.',
+      args: [fmtSleepDuration(deficitMin)],
+    })
+  }
+  if (eff < 85 && (day.awakeMin || 0) >= 20) {
+    adviceKeys.push({
+      key: 'Frequent awakenings ({0} awake) lowered efficiency. Cut caffeine 6–8h before bed and keep your room cool and dark.',
+      args: [fmtSleepDuration(day.awakeMin)],
+    })
+  }
+  if (deepPct != null && deepPct < 12) {
+    adviceKeys.push({
+      key: 'Deep sleep share is low ({0}%). Avoid heavy meals, alcohol, or intense workouts within 2h of bedtime.',
+      args: [String(deepPct)],
+    })
+  }
+  if (remPct != null && remPct < 15) {
+    adviceKeys.push({
+      key: 'REM sleep share is low ({0}%). REM concentrates in the final hours of sleep — aim for a consistent wake time and longer total sleep.',
+      args: [String(remPct)],
+    })
+  }
+  if (!adviceKeys.length) {
+    adviceKeys.push({
+      key: 'Great balance of duration, efficiency, and deep/REM sleep! You are well recovered for heavy training today.',
+    })
+  }
+
+  return { score, grade, deepPct, remPct, adviceKeys: adviceKeys.slice(0, 2) }
+}

@@ -61,6 +61,22 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="opengym" />
             </intent-filter>
+            <!-- Share from shopping apps (Coupang, Naver, iHerb) or gallery screenshots into Botsboong Helper -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- The home-screen icon (Settings → Look & Home → App icon, AppIconPlugin): the launcher

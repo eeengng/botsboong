@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import {
-  fmtClock, fmtSleepDuration, sleepDailyTotals, sleepGoalMinOf, sleepRecordsOf,
+  computeSleepScore, fmtClock, fmtSleepDuration, sleepDailyTotals, sleepGoalMinOf, sleepRecordsOf,
 } from '../lib/sleep.ts'
 import Icon from './Icon.jsx'
 
@@ -14,6 +14,8 @@ export function SleepHomeCard() {
   const goalMin = sleepGoalMinOf(S)
   const daily = useMemo(() => sleepDailyTotals(sleepRecordsOf(S)), [S.sleepSessions])
   const latest = daily[daily.length - 1] || null
+  const score = useMemo(() => (latest ? computeSleepScore(latest, goalMin) : null), [latest, goalMin])
+  const scoreColor = !score ? 'var(--label-2)' : score.grade === 'excellent' ? 'var(--green)' : score.grade === 'good' ? 'var(--blue)' : score.grade === 'fair' ? 'var(--orange)' : 'var(--red)'
   const totalStage = latest ? Math.max(1, latest.deepMin + latest.remMin + latest.lightMin + latest.awakeMin) : 1
 
   return (
@@ -46,7 +48,8 @@ export function SleepHomeCard() {
                 {fmtSleepDuration(latest.totalAsleepMin)}
               </div>
               <div className="small dim">
-                {latest.efficiencyPct}% · {Math.round((latest.totalAsleepMin / goalMin) * 100)}%
+                {score && <span style={{ color: scoreColor, fontWeight: 700 }}>{t('{0} pts', String(score.score))}</span>}
+                {score ? ' · ' : ''}{latest.efficiencyPct}%
               </div>
             </div>
           )}

@@ -45,6 +45,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WatchBridgePlugin.class);
         registerPlugin(OrientationPlugin.class);
         registerPlugin(ReminderSoundPlugin.class);
+        registerPlugin(ShareImportPlugin.class);
         // Text size "Like the phone": the system font scale goes to the page, not to the WebView's zoom.
         registerPlugin(TextScalePlugin.class);
         // Settings → Screen orientation (#821), before the first frame: no turn on the way in.
@@ -56,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         passSystemBarsToPage();
         stopOverscrollStretch();
         hideScrollbars();
+        ShareImportPlugin.captureIntent(this, getIntent());
     }
 
     /**
@@ -86,6 +88,7 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         showHealthPrivacy(intent);
+        ShareImportPlugin.captureIntent(this, intent);
     }
 
     // Health Connect's "why does this app ask?" link (the two activity-aliases in the manifest)

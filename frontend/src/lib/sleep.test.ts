@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  deleteSleepRecord, fmtSleepDuration, importHcSleepSessions,
+  computeSleepScore, deleteSleepRecord, fmtSleepDuration, importHcSleepSessions,
   sleepDailyTotals, sleepRecordsOf, sleepSummaryStats,
 } from './sleep.ts'
 
@@ -57,6 +57,11 @@ describe('sleep (Health Connect importer, daily totals, stages, and debt)', () =
     expect(stats?.avgAsleepMin).toBe(393)
     expect(stats?.weeklyDebtMin).toBe(-57)
     expect(fmtSleepDuration(393)).toBe('6h 33m')
+
+    const sc = computeSleepScore(daily[0]!, 450)
+    expect(sc.score).toBeGreaterThanOrEqual(70)
+    expect(sc.score).toBeLessThanOrEqual(100)
+    expect(sc.adviceKeys.length).toBeGreaterThanOrEqual(1)
 
     deleteSleepRecord(s, sleepRecordsOf(s)[0]!.id)
     expect(sleepRecordsOf(s)).toHaveLength(1)
