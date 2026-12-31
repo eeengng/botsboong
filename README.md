@@ -28,9 +28,9 @@
 
 ## 📱 빠른 설치 및 실행
 
-* **🤖 Android (정식 서명 APK):** [GitHub Releases](https://github.com/eeengng/botsboong/releases) 최신 버전(`v1.9.0`)에서 **`BotsboongHelper-v1.9.0-android.apk`** 다운로드 *(v1.4.7 이상에서는 삭제 없이 바로 덮어쓰기 업데이트 가능)*
+* **🤖 Android (정식 서명 APK):** [GitHub Releases](https://github.com/eeengng/botsboong/releases) 최신 버전(`v1.9.1`)에서 **`BotsboongHelper-v1.9.1-android.apk`** 다운로드 *(v1.4.7 이상에서는 삭제 없이 바로 덮어쓰기 업데이트 가능)*
 * **🌐 iOS / 웹 PWA (즉시 실행):** **[https://eeengng.github.io/botsboong/](https://eeengng.github.io/botsboong/)** 접속 → iPhone Safari `공유 → 홈 화면에 추가`
-* **🍎 iOS Unsigned IPA (SideStore / AltStore):** Releases Assets에서 **`BotsboongHelper-v1.9.0-ios-unsigned.ipa`** 다운로드
+* **🍎 iOS Unsigned IPA (SideStore / AltStore):** Releases Assets에서 **`BotsboongHelper-v1.9.1-ios-unsigned.ipa`** 다운로드 *(정식 릴리즈 전용)*
 
 ---
 
@@ -127,7 +127,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.9.0](https://github.com/eeengng/botsboong/releases/tag/v1.9.0)** *(최신)* | **수면 대시보드 & 100점 수면 점수·맞춤 조언(헬스 커넥트 4단계+낮잠)** · **AI 코치 학술 근거 팩(`v2026.12.1`)·`근거` 탭·1탭 웹 검색·답변 잘림 감지·부드러운 SNS 채팅 UI** · **쿠팡/쇼핑몰 공유 인앱 스캐너(가격/성분 자동 인식 & 실시간 단성비/가성비 순위)** · **홈 주간 캘린더 지난 운동 상세 조회** · **이미지 메모리 누수 제거 등 안정성 리팩토링** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.9.0) |
+| **[v1.9.1](https://github.com/eeengng/botsboong/releases/tag/v1.9.1)** *(최신)* | **공유 상품 가져오기(`ShareImport`) 프로틴 종류(`유청/대두/기타`) 선택 추가** · **식단 `내 음식` 탭 상단 보유 프로틴·즐겨찾기 접기/펼치기 토글 개선** · **iOS IPA 빌드를 정식 릴리즈 전용으로 제한** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.9.1) |
+| **[v1.9.0](https://github.com/eeengng/botsboong/releases/tag/v1.9.0)** | **수면 대시보드 & 100점 수면 점수·맞춤 조언(헬스 커넥트 4단계+낮잠)** · **AI 코치 학술 근거 팩(`v2026.12.1`)·`근거` 탭·1탭 웹 검색·답변 잘림 감지·부드러운 SNS 채팅 UI** · **쿠팡/쇼핑몰 공유 인앱 스캐너(가격/성분 자동 인식 & 실시간 단성비/가성비 순위)** · **홈 주간 캘린더 지난 운동 상세 조회** · **모든 OCR 사진 확대 미리보기 & 메모리 누수 제거** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.9.0) |
 | **[v1.8.2](https://github.com/eeengng/botsboong/releases/tag/v1.8.2)** | **MFDS DB 연결 사전 테스트 후 활성화(활용신청 미승인·키 미등록·CORS 안내)** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.2) |
 | **[v1.8.1](https://github.com/eeengng/botsboong/releases/tag/v1.8.1)** | **MFDS 다중 DB 선택(전국통합·음식·가공식품 표준데이터) 및 개별 DB 추가** · **Gemini API 미등록 시 전 OCR 화면 `API 키 발급 ↗` 바로가기 추가** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.1) |
 | **[v1.8.0](https://github.com/eeengng/botsboong/releases/tag/v1.8.0)** | **식사 사진 AI 분석 (Gemini 음식·중량 추론 → 확인·수정 후 등록)** · **영양제 보유중 `보정` 기능 추가** · **영양제 가성비 탭 명칭 변경(`가성비`)** · **README & 전체 릴리스 노트 최신화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.0) |

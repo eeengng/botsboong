@@ -37,6 +37,8 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const [mfdsDraft, setMfdsDraft] = useState('')
   const [editPresets, setEditPresets] = useState(false)
   const [newPresetVal, setNewPresetVal] = useState(null)
+  const [showStockProteins, setShowStockProteins] = useState(false)
+  const [showSavedFavs, setShowSavedFavs] = useState(false)
 
   useEffect(() => {
     getMfdsApiKey().then(k => setHasMfdsKey(!!k)).catch(() => {})
@@ -72,6 +74,14 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
   const recents = useMemo(() => recentFoodsOf(S, 20), [S.nutritionDays])
   const customs = useMemo(() => customFoodsOf(S), [S.customFoods])
+  const ownCustoms = useMemo(
+    () => customs.filter(item => !item.favorite || String(item.id || '').startsWith('custom:')),
+    [customs],
+  )
+  const savedFavCustoms = useMemo(
+    () => customs.filter(item => !!item.favorite && !String(item.id || '').startsWith('custom:')),
+    [customs],
+  )
   const favorites = useMemo(() => favoriteFoodsOf(S), [S.customFoods])
   const instantCore = useMemo(
     () => (source !== 'off' && query.trim() ? searchKoreanCoreFoods(query.trim(), 8) : []),
@@ -764,29 +774,89 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
               {t('Create custom food')}
             </Button>
             {stockedProteins.length > 0 && (
-              <>
-                <div className="small dim" style={{ margin: '4px 0 6px' }}>{t('In-stock protein (auto-deducts stock)')}</div>
-                <div className="nut-results" style={{ maxHeight: '22vh', marginBottom: 8 }}>
-                  {stockedProteins.map(item => (
-                    <button key={item.id} type="button" className="nut-res-row" onClick={() => selectFood(item)}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="nut-entry-name">
-                          <span className="nut-src-badge kr">{t('Stock')}</span>
-                          {item.name}
+              <div style={{ marginBottom: 6 }}>
+                <button
+                  type="button"
+                  className="nut-sec-head"
+                  onClick={() => setShowStockProteins(v => !v)}
+                  aria-expanded={showStockProteins}
+                  style={{ marginTop: 0 }}
+                >
+                  <span className="row" style={{ gap: 4 }}>
+                    <Icon name={showStockProteins ? 'chevronDown' : 'chevronRight'} size={14} />
+                    <span>{t('In-stock protein (auto-deducts stock)')} ({stockedProteins.length})</span>
+                  </span>
+                </button>
+                {showStockProteins && (
+                  <div className="nut-results" style={{ maxHeight: '24vh', marginTop: 4 }}>
+                    {stockedProteins.map(item => (
+                      <button key={item.id} type="button" className="nut-res-row" onClick={() => selectFood(item)}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="nut-entry-name">
+                            <span className="nut-src-badge kr">{t('Stock')}</span>
+                            {item.name}
+                          </div>
+                          <div className="nut-entry-meta">
+                            {item.servingG || 30}g · P {Math.round((item.per100g?.protein ?? 0) * (item.servingG || 30) / 10) / 10}g / {t('scoop')}
+                          </div>
                         </div>
-                        <div className="nut-entry-meta">
-                          {item.servingG || 30}g · P {Math.round((item.per100g?.protein ?? 0) * (item.servingG || 30) / 10) / 10}g / {t('scoop')}
-                        </div>
-                      </div>
-                      <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
-                    </button>
-                  ))}
-                </div>
-              </>
+                        <span className="nut-entry-kcal">{item.per100g?.kcal ?? 0} kcal</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-            {customs.length ? (
+            {savedFavCustoms.length > 0 && (
+              <div style={{ marginBottom: 6 }}>
+                <button
+                  type="button"
+                  className="nut-sec-head"
+                  onClick={() => setShowSavedFavs(v => !v)}
+                  aria-expanded={showSavedFavs}
+                  style={{ marginTop: 0 }}
+                >
+                  <span className="row" style={{ gap: 4 }}>
+                    <Icon name={showSavedFavs ? 'chevronDown' : 'chevronRight'} size={14} />
+                    <span>★ {t('Favorites')} ({savedFavCustoms.length})</span>
+                  </span>
+                </button>
+                {showSavedFavs && (
+                  <div className="nut-results" style={{ maxHeight: '26vh', marginTop: 4 }}>
+                    {savedFavCustoms.map(item => (
+                      <div key={item.id} className="nut-entry">
+                        <button type="button" className="nut-entry-main" onClick={() => selectFood(item)}>
+                          <div className="nut-entry-name">{item.name}</div>
+                          <div className="nut-entry-meta">
+                            {item.per100g?.kcal ?? 0} kcal · P {item.per100g?.protein ?? 0}g · C {item.per100g?.carbs ?? 0}g · F {item.per100g?.fat ?? 0}g / 100g
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          className="iconbtn"
+                          aria-label={t('Favorites')}
+                          onClick={e => onToggleFav(item, e)}
+                          style={{ color: 'var(--gold-ink, var(--orange))', fontSize: 16 }}
+                        >
+                          ★
+                        </button>
+                        <button
+                          type="button"
+                          className="iconbtn"
+                          aria-label={t('Delete')}
+                          onClick={() => useStore.getState().update(s => deleteCustomFood(s, item.id))}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {ownCustoms.length ? (
               <div className="nut-results">
-                {customs.map(item => {
+                {ownCustoms.map(item => {
                   const fav = !!item.favorite
                   return (
                     <div key={item.id} className="nut-entry">

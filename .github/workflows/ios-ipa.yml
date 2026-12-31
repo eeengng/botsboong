@@ -3,13 +3,16 @@ name: Build iOS Unsigned IPA
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - '!v*-*'
 
 permissions:
   contents: write
 
 jobs:
   ios-ipa:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-')
     runs-on: macos-26
     timeout-minutes: 45
     steps:

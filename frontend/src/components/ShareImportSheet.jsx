@@ -392,6 +392,19 @@ export function ShareImportSheet({ share, close }) {
 
         {kind === 'protein' ? (
           <>
+            <div className="nut-field">
+              <span>{t('Protein type')}</span>
+              <Segmented
+                of={t('Protein type')}
+                value={proteinType}
+                onChange={setProteinType}
+                options={[
+                  { value: 'whey', label: t('Whey protein') },
+                  { value: 'soy', label: t('Soy protein') },
+                  { value: 'other', label: t('Other') },
+                ]}
+              />
+            </div>
             <div className="nut-grid2">
               <label className="nut-field">
                 <span>{t('Weight per tub (g)')}</span>
