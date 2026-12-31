@@ -75,11 +75,11 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
   const recents = useMemo(() => recentFoodsOf(S, 20), [S.nutritionDays])
   const customs = useMemo(() => customFoodsOf(S), [S.customFoods])
   const ownCustoms = useMemo(
-    () => customs.filter(item => !item.favorite),
+    () => customs.filter(item => !item.favorite || String(item.id || '').startsWith('custom:')),
     [customs],
   )
   const savedFavCustoms = useMemo(
-    () => customs.filter(item => !!item.favorite),
+    () => customs.filter(item => !!item.favorite && !String(item.id || '').startsWith('custom:')),
     [customs],
   )
   const favorites = useMemo(() => favoriteFoodsOf(S), [S.customFoods])
