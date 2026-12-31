@@ -235,15 +235,36 @@ public class ShareImportPlugin extends Plugin {
                         String shot = captureViewAsDataUrl(webView);
                         if (shot != null) captures.add(shot);
                     }
-                    JSObject out = new JSObject();
-                    out.put("title", webView.getTitle() != null ? webView.getTitle() : "");
-                    out.put("url", webView.getUrl() != null ? webView.getUrl() : rawUrl);
-                    JSArray arr = new JSArray();
-                    for (String c : captures) arr.put(c);
-                    out.put("captures", arr);
-                    dialog.dismiss();
-                    webView.destroy();
-                    call.resolve(out);
+                    String pageTitle = webView.getTitle() != null ? webView.getTitle() : "";
+                    String pageUrl = webView.getUrl() != null ? webView.getUrl() : rawUrl;
+                    String priceJs = "(function(){try{"
+                        + "var m=document.querySelector('meta[property=\"product:price:amount\"],meta[property=\"og:price:amount\"]');"
+                        + "if(m&&m.content){var n=parseInt(String(m.content).replace(/[^0-9]/g,''),10);if(n>=1000&&n<5000000)return String(n);}"
+                        + "var lds=document.querySelectorAll('script[type=\"application/ld+json\"]');"
+                        + "for(var i=0;i<lds.length;i++){try{var j=JSON.parse(lds[i].textContent||'{}');var off=j.offers||(Array.isArray(j['@graph'])?j['@graph'].find(function(x){return x&&x.offers;})?.offers:null);var p=Array.isArray(off)?off[0]?.price:off?.price||off?.lowPrice;if(p){var n2=parseInt(String(p).replace(/[^0-9]/g,''),10);if(n2>=1000&&n2<5000000)return String(n2);}}catch(e){}}"
+                        + "var sels=['.total-price strong','.final-price-amount','.price-value','[class*=\"sale-price\"]','[class*=\"final-price\"]'];"
+                        + "for(var k=0;k<sels.length;k++){var el=document.querySelector(sels[k]);if(el&&el.textContent){var n3=parseInt(el.textContent.replace(/[^0-9]/g,''),10);if(n3>=1000&&n3<5000000)return String(n3);}}"
+                        + "}catch(e){}return '';})()";
+                    webView.evaluateJavascript(priceJs, val -> {
+                        JSObject out = new JSObject();
+                        out.put("title", pageTitle);
+                        out.put("url", pageUrl);
+                        if (val != null) {
+                            String digits = val.replaceAll("[^0-9]", "");
+                            if (!digits.isEmpty()) {
+                                try {
+                                    long p = Long.parseLong(digits);
+                                    if (p >= 1000 && p < 5000000) out.put("pagePrice", p);
+                                } catch (NumberFormatException ignored) {}
+                            }
+                        }
+                        JSArray arr = new JSArray();
+                        for (String c : captures) arr.put(c);
+                        out.put("captures", arr);
+                        dialog.dismiss();
+                        webView.destroy();
+                        call.resolve(out);
+                    });
                 });
 
                 closeBtn.setOnClickListener(v -> {

@@ -48,7 +48,7 @@ export function ShareImportSheet({ share, close }) {
   // Shared product fields
   const [name, setName] = useState(initial.name || '')
   const [brand, setBrand] = useState('')
-  const [price, setPrice] = useState(initial.price ?? 45000)
+  const [price, setPrice] = useState(initial.price ?? null)
   const [packCount, setPackCount] = useState(initial.packCount || 1)
   const [alsoStock, setAlsoStock] = useState(false)
 
@@ -62,6 +62,7 @@ export function ShareImportSheet({ share, close }) {
   // Supplement fields
   const [suppCategory, setSuppCategory] = useState(initial.supplementCategory || 'omega3')
   const [countPerBottle, setCountPerBottle] = useState(initial.countPerBottle || 60)
+  const [labelServingCount, setLabelServingCount] = useState(1)
   const [servingCount, setServingCount] = useState(1)
   const [primaryActiveAmount, setPrimaryActiveAmount] = useState(1000)
   const [nutrients, setNutrients] = useState([])
@@ -109,7 +110,13 @@ export function ShareImportSheet({ share, close }) {
           if (p.category) setSuppCategory(p.category)
           if (p.countPerBottle) setCountPerBottle(p.countPerBottle)
           if (p.bottleCount) setPackCount(p.bottleCount)
-          if (p.servingCount) setServingCount(p.servingCount)
+          if (p.labelServingCount) {
+            setLabelServingCount(p.labelServingCount)
+            setServingCount(p.servingCount || p.labelServingCount)
+          } else if (p.servingCount) {
+            setLabelServingCount(p.servingCount)
+            setServingCount(p.servingCount)
+          }
           if (p.primaryActiveAmount) setPrimaryActiveAmount(p.primaryActiveAmount)
           if (p.price) setPrice(p.price)
           if (Array.isArray(p.nutrients) && p.nutrients.length) setNutrients(p.nutrients)
@@ -143,6 +150,7 @@ export function ShareImportSheet({ share, close }) {
       const res = await ShareImport.openProductScanner({ url: targetUrl })
       if (res?.cancelled) return
       if (res?.title && !name.trim()) setName(String(res.title).slice(0, 100))
+      if (Number(res?.pagePrice) > 0) setPrice(Math.round(Number(res.pagePrice)))
       const caps = Array.isArray(res?.captures) ? res.captures : []
       const added = caps
         .map((d, i) => ({ file: dataUrlToFile(d, `scan-${Date.now()}-${i}.jpg`), url: d }))
@@ -195,7 +203,13 @@ export function ShareImportSheet({ share, close }) {
         if (parsed.brand) setBrand(parsed.brand)
         if (parsed.category) setSuppCategory(parsed.category)
         if (parsed.countPerBottle) setCountPerBottle(parsed.countPerBottle)
-        if (parsed.servingCount) setServingCount(parsed.servingCount)
+        if (parsed.labelServingCount) {
+          setLabelServingCount(parsed.labelServingCount)
+          setServingCount(parsed.servingCount || parsed.labelServingCount)
+        } else if (parsed.servingCount) {
+          setLabelServingCount(parsed.servingCount)
+          setServingCount(parsed.servingCount)
+        }
         if (parsed.primaryActiveAmount) setPrimaryActiveAmount(parsed.primaryActiveAmount)
         if (Array.isArray(parsed.nutrients) && parsed.nutrients.length) setNutrients(parsed.nutrients)
         useUI.getState().toast(t('Loaded label from NIH DSLD'))
@@ -221,12 +235,12 @@ export function ShareImportSheet({ share, close }) {
   const catMeta = categoryMetaOf(suppCategory)
 
   const pRank = useMemo(
-    () => previewProteinRank(S, { totalGrams, servingG, proteinPerServingG, price }),
+    () => previewProteinRank(S, { totalGrams, servingG, proteinPerServingG, price: Number(price) || 0 }),
     [S, totalGrams, servingG, proteinPerServingG, price],
   )
   const sRank = useMemo(
-    () => previewSupplementRank(S, { category: suppCategory, totalCount, servingCount, primaryActiveAmount, price }),
-    [S, suppCategory, totalCount, servingCount, primaryActiveAmount, price],
+    () => previewSupplementRank(S, { category: suppCategory, totalCount, servingCount: labelServingCount || servingCount || 1, primaryActiveAmount, price: Number(price) || 0 }),
+    [S, suppCategory, totalCount, labelServingCount, servingCount, primaryActiveAmount, price],
   )
 
   const save = () => {
@@ -245,7 +259,7 @@ export function ShareImportSheet({ share, close }) {
           servingG,
           proteinPerServingG,
           kcalPerServing,
-          price,
+          price: Number(price) || 0,
           purchasedDate: todayISO(),
         })
         if (alsoStock) {
@@ -259,7 +273,7 @@ export function ShareImportSheet({ share, close }) {
             servingG,
             proteinPerServingG,
             kcalPerServing,
-            price,
+            price: Number(price) || 0,
             purchasedDate: todayISO(),
           })
         }
@@ -269,9 +283,9 @@ export function ShareImportSheet({ share, close }) {
           brand: brand.trim() || undefined,
           category: suppCategory,
           totalCount,
-          servingCount,
+          servingCount: labelServingCount || servingCount || 1,
           primaryActiveAmount,
-          price,
+          price: Number(price) || 0,
           purchasedDate: todayISO(),
         })
         if (alsoStock) {
@@ -282,10 +296,11 @@ export function ShareImportSheet({ share, close }) {
             countPerBottle: Math.max(1, countPerBottle || 60),
             bottleCount: Math.max(1, packCount || 1),
             totalCount,
-            servingCount,
+            labelServingCount: Math.max(0.5, labelServingCount || 1),
+            servingCount: Math.max(0.5, servingCount || 1),
             primaryActiveAmount,
             nutrients,
-            price,
+            price: Number(price) || 0,
             purchasedDate: todayISO(),
           })
         }
@@ -413,7 +428,7 @@ export function ShareImportSheet({ share, close }) {
             </div>
             <label className="nut-field">
               <span>{t('Price (KRW)')}</span>
-              <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+              <NumberField className="field" nullable decimal={false} value={price} onChange={setPrice} placeholder="0" />
             </label>
           </>
         ) : (
@@ -435,12 +450,20 @@ export function ShareImportSheet({ share, close }) {
                 <NumberField className="field" decimal={false} value={packCount} onChange={v => setPackCount(Math.max(1, v || 1))} />
               </label>
               <label className="nut-field">
+                <span>{t('Label serving (tablets)')}</span>
+                <NumberField className="field" decimal value={labelServingCount} onChange={v => setLabelServingCount(v || 1)} />
+              </label>
+              <label className="nut-field">
+                <span>{t('My dose (tablets)')}</span>
+                <NumberField className="field" decimal value={servingCount} onChange={v => setServingCount(v || 1)} />
+              </label>
+              <label className="nut-field">
                 <span>{t('Primary active')} ({catMeta.unitLabel})</span>
                 <NumberField className="field" decimal value={primaryActiveAmount} onChange={v => setPrimaryActiveAmount(v || 0)} />
               </label>
               <label className="nut-field">
                 <span>{t('Price (KRW)')}</span>
-                <NumberField className="field" decimal={false} value={price} onChange={v => setPrice(v || 0)} />
+                <NumberField className="field" nullable decimal={false} value={price} onChange={setPrice} placeholder="0" />
               </label>
             </div>
           </>

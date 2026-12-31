@@ -682,24 +682,35 @@ export async function parseSupplementImages(
         const m = /\{[\s\S]*\}/.exec(text)
         if (m) try { raw = JSON.parse(m[0]) } catch { raw = {} }
       }
+      const looseNum = (v: unknown): number => {
+        if (typeof v === 'number') return Number.isFinite(v) ? v : 0
+        if (v == null) return 0
+        const cleaned = String(v).replace(/,/g, '').replace(/[^0-9.]/g, '')
+        const n = Number(cleaned)
+        return Number.isFinite(n) ? n : 0
+      }
       const nutrients: SupplementNutrient[] = []
       if (Array.isArray(raw.nutrients)) {
         for (const x of raw.nutrients) {
           const k = String((x as { key?: string })?.key || '')
-          const amt = Number((x as { amount?: number })?.amount)
+          const amt = looseNum((x as { amount?: unknown })?.amount)
           if (RDA_MAP[k] && amt > 0) nutrients.push({ key: k, amount: r1(amt), unit: RDA_MAP[k]!.unit })
         }
       }
-      const lblServing = Number(raw.labelServingCount) || Number(raw.servingCount) || 0
+      const lblServing = looseNum(raw.labelServingCount) || looseNum(raw.servingCount) || 0
+      const cntPerBottle = looseNum(raw.countPerBottle)
+      const bCount = looseNum(raw.bottleCount)
+      const parsedPrice = looseNum(raw.price)
+      const primaryAmt = looseNum(raw.primaryActiveAmount)
       const parsed: ParsedSupplementDraft = {
         ...(raw.name ? { name: String(raw.name).trim() } : {}),
         ...(raw.brand ? { brand: String(raw.brand).trim() } : {}),
         ...(raw.category ? { category: raw.category as SupplementCategory } : {}),
-        ...(Number(raw.countPerBottle) > 0 ? { countPerBottle: Math.round(Number(raw.countPerBottle)) } : {}),
-        ...(Number(raw.bottleCount) > 0 ? { bottleCount: Math.round(Number(raw.bottleCount)) } : {}),
+        ...(cntPerBottle > 0 ? { countPerBottle: Math.round(cntPerBottle) } : {}),
+        ...(bCount > 0 ? { bottleCount: Math.round(bCount) } : {}),
         ...(lblServing > 0 ? { labelServingCount: lblServing, servingCount: lblServing } : {}),
-        ...(Number(raw.price) > 0 ? { price: Math.round(Number(raw.price)) } : {}),
-        ...(Number(raw.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(raw.primaryActiveAmount) } : {}),
+        ...(parsedPrice > 0 ? { price: Math.round(parsedPrice) } : {}),
+        ...(primaryAmt > 0 ? { primaryActiveAmount: primaryAmt } : {}),
         ...(nutrients.length ? { nutrients } : {}),
       }
       return { mode: 'ai', parsed }

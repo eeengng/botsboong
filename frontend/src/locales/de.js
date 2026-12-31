@@ -6653,4 +6653,6 @@ export default {
   'Deep sleep share is low ({0}%). Avoid heavy meals, alcohol, or intense workouts within 2h of bedtime.': 'Deep sleep share is low ({0}%). Avoid heavy meals, alcohol, or intense workouts within 2h of bedtime.',
   'REM sleep share is low ({0}%). REM concentrates in the final hours of sleep — aim for a consistent wake time and longer total sleep.': 'REM sleep share is low ({0}%). REM concentrates in the final hours of sleep — aim for a consistent wake time and longer total sleep.',
   'Great balance of duration, efficiency, and deep/REM sleep! You are well recovered for heavy training today.': 'Great balance of duration, efficiency, and deep/REM sleep! You are well recovered for heavy training today.',
+  'Label serving (tablets)': 'Label serving (tablets)',
+  'My dose (tablets)': 'My dose (tablets)',
 }

@@ -6633,4 +6633,6 @@ export default {
   'Deep sleep share is low ({0}%). Avoid heavy meals, alcohol, or intense workouts within 2h of bedtime.': '신체 회복에 중요한 깊은 수면 비율이 낮아요({0}%). 취침 2시간 전 야식·음주·격한 운동을 피하고 따뜻한 샤워가 도움돼요.',
   'REM sleep share is low ({0}%). REM concentrates in the final hours of sleep — aim for a consistent wake time and longer total sleep.': '신경·기억 회복에 중요한 렘수면 비중이 낮아요({0}%). 새벽 후반부에 집중되므로 기상 시각을 일정하게 유지하고 총 수면을 늘려보세요.',
   'Great balance of duration, efficiency, and deep/REM sleep! You are well recovered for heavy training today.': '수면 시간·효율·깊은/렘수면 균형이 훌륭해요! 오늘 고강도 근력·유산소 훈련 컨디션이 최상입니다.',
+  'Label serving (tablets)': '라벨 1회 제공량 (정)',
+  'My dose (tablets)': '내 1회 복용량 (정)',
 }
