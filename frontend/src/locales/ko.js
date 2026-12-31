@@ -6645,4 +6645,5 @@ export default {
   'Web search': '웹 검색',
   'Web search enabled for Coach': 'AI 코치 외부 웹 검색이 켜졌습니다',
   'Web search turned off': 'AI 코치 외부 웹 검색이 꺼졌습니다',
+  'Brand machines': '브랜드 머신',
 }

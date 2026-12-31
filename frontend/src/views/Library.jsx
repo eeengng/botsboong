@@ -4,13 +4,14 @@ import { useUI } from '../store/useUI.js'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { searchWithBrands } from '../lib/brand-search.js'
-import { EXDB, BODYPARTS, allExercises, byCategories, byEquipment, togglePick, warmSearch, similarExercises } from '../lib/exercises.ts'
+import { MACHINE_BRANDS, MACHINE_BRAND_BY_ID } from '../lib/brand-machines.ts'
+import { CATALOGUE, BODYPARTS, allExercises, byCategories, byEquipment, togglePick, warmSearch, similarExercises } from '../lib/exercises.ts'
 import { MUSCLE_NAME } from '../lib/muscles.ts'
 import { activeProfile, exAvailable } from '../lib/equipment.js'
 import { NotHereButton } from '../components/MachinePicker.jsx'
 import { bestWeightFor } from '../lib/history.ts'
 import { fmtNum, exCount, exerciseNameText, capFirst } from '../lib/format.ts'
-import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
+import { t, tn, getLang, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { said } from '../lib/a11y-name.js'
 import { Thumb } from '../components/Media.jsx'
 import { exerciseDetailSheet, addToRoutineSheet, customExSheet } from '../sheets.jsx'
@@ -35,6 +36,7 @@ export default function Library() {
   // Several picks each (Discord): cables or dumbbells, strength or stretching.
   const [eq, setEq] = useState([])
   const [cat, setCat] = useState([])
+  const [brand, setBrand] = useState('')
   const [showAll, setShowAll] = useState(false)   // ignore the active equipment profile for this session
   const [shown, setShown] = useState(40)
   const bpStrip = useRef(null)
@@ -46,7 +48,13 @@ export default function Library() {
   // The search words of every exercise, built while the phone is idle before the first letter.
   useEffect(() => { warmSearch(allExercises(useStore.getState().S)) }, [])
   // By name, and by the machine brand you gave it at a gym (#1082, lib/brand-search.js).
-  const inPart = searchWithBrands(allExercises(S).filter(e => !bp || e.bp === bp), S, q)
+  const isKo = String(getLang() || '').startsWith('ko')
+  const brandLabel = b => (isKo ? b.ko : b.name)
+  const inPart = searchWithBrands(
+    allExercises(S).filter(e => (!bp || e.bp === bp) && (!brand || (brand === '_all' ? !!e.brandId : e.brandId === brand))),
+    S,
+    q,
+  )
   // Kind of exercise (strength, stretching, cardio...), the same fallback as equipment below: a
   // choice the search or body part has narrowed away is ignored for now, never a dead end.
   const { on: catOn, list: base } = byCategories(inPart, cat)
@@ -62,18 +70,18 @@ export default function Library() {
   useRevealActiveChip(bpStrip, bp)
   // Type and equipment live in the Filters sheet (P7). It works out its own options from the same
   // search and body part, so a choice it offers is never a dead end either.
-  const sheetOn = catOn.length + eqOn.length
+  const sheetOn = catOn.length + eqOn.length + (brand ? 1 : 0)
   const filtersFor = (c, e) => {
     const by = byCategories(inPart, c)
     const pool = (profile && !showAll) ? by.list.filter(x => exAvailable(S, x)) : by.list
     const ex = byEquipment(pool, e)
     return { catOpts: by.opts, catOn: by.on, eqOpts: ex.opts, eqOn: ex.on }
   }
-  const openFilters = () => useUI.getState().openSheet(close => <LibraryFilters close={close} cat={cat} eq={eq} filtersFor={filtersFor}
-    onChange={(c, e) => { setCat(c); setEq(e); setShown(40) }} />)
+  const openFilters = () => useUI.getState().openSheet(close => <LibraryFilters close={close} cat={cat} eq={eq} brand={brand} brandLabel={brandLabel} filtersFor={filtersFor}
+    onChange={(c, e, br) => { setCat(c); setEq(e); setBrand(br); setShown(40) }} />)
   // A live count at the end of the search field while a search or filter narrows the list
   // (idea and first version: GitLab !31) — how many are left, before scrolling to find out.
-  const narrowed = !!(q.trim() || bp || eqOn.length || catOn.length)
+  const narrowed = !!(q.trim() || bp || brand || eqOn.length || catOn.length)
   // Close but not exact (a typo too many, most of the words, a similar name), under the results
   // once they are all on screen, so a search almost never ends on "No match".
   // Worked out a beat behind the typing (useDeferredValue): the list itself never waits for it.
@@ -107,8 +115,8 @@ export default function Library() {
         <Button size="sm" variant="tinted" icon="stairs" onClick={laddersSheet} data-ladders>{t('Ladders')}</Button>
       </div>
       <div className="sub lib-count">{ownCount
-        ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
-        : t('{0} exercises with animations', EXDB.length)}</div>
+        ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, CATALOGUE.length)
+        : t('{0} exercises with animations', CATALOGUE.length)}</div>
     </div>
     <div className="search-row" data-tour="lib-search" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
       <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
@@ -133,11 +141,27 @@ export default function Library() {
       <button type="button" className={'chip nocap ichip lib-fbtn' + (sheetOn ? ' on' : '')} aria-haspopup="dialog" onClick={openFilters}>
         <Icon name="slider" />{t('Filters')}{sheetOn ? <span className="lib-fn">{sheetOn}</span> : null}
       </button>
+      <button type="button" className={'chip nocap' + (brand ? ' on ichip' : '')} aria-pressed={!!brand}
+        onClick={() => { if (brand) { setBrand(''); setShown(40) } else { setBrand('_all'); setShown(40) } }}>
+        {brand && brand !== '_all' && MACHINE_BRAND_BY_ID[brand] ? brandLabel(MACHINE_BRAND_BY_ID[brand]) : t('Brand machines')}
+        {brand && <Icon name="xmark" />}
+      </button>
       {catOn.map(x => <button key={'c' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setCat(c => c.filter(y => y !== x)); setShown(40) }}>{capFirst(t(x))}<Icon name="xmark" /></button>)}
       {eqOn.map(x => <button key={'e' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setEq(e => e.filter(y => y !== x)); setShown(40) }}>{capFirst(t(x))}<Icon name="xmark" /></button>)}
       {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on ichip' : '')} aria-pressed={bp === b}
         onClick={() => { setBp(bp === b ? '' : b); setShown(40) }}>{capFirst(t(b))}{bp === b && <Icon name="xmark" />}</button>)}
     </div>
+    {brand && (
+      <div className="chips lib-filters" style={{ marginTop: -4 }}>
+        <button type="button" className={'chip nocap' + (brand === '_all' ? ' on' : '')} onClick={() => { setBrand('_all'); setShown(40) }}>{t('All')}</button>
+        {MACHINE_BRANDS.map(b => (
+          <button type="button" key={b.id} className={'chip nocap' + (brand === b.id ? ' on' : '')}
+            onClick={() => { setBrand(brand === b.id ? '_all' : b.id); setShown(40) }}>
+            {brandLabel(b)}
+          </button>
+        ))}
+      </div>
+    )}
     <div className={'list' + (S.exerciseView === 'cards' ? ' ex-grid' : '')}>
       <div className="item ex-new" data-tour="lib-new" {...tappable(() => customExSheet(null, ex => exerciseDetailSheet(ex), q.trim()))}>
         <div className="thumb thumb-x"><Icon name="plusCircle" /></div>
@@ -156,13 +180,24 @@ export default function Library() {
 
 // The Library's Filters sheet (P7): the kind of exercise and the equipment, as wrapping chips. Every
 // tap filters the list behind it at once; Done only closes.
-function LibraryFilters({ close, cat, eq, filtersFor, onChange }) {
+function LibraryFilters({ close, cat, eq, brand, brandLabel, filtersFor, onChange }) {
   const [c, setC] = useState(cat)
   const [e, setE] = useState(eq)
+  const [br, setBr] = useState(brand)
   const { catOpts, catOn, eqOpts, eqOn } = filtersFor(c, e)
-  const set = (nc, ne) => { setC(nc); setE(ne); onChange(nc, ne) }
+  const set = (nc, ne, nbr = br) => { setC(nc); setE(ne); setBr(nbr); onChange(nc, ne, nbr) }
   return <div className="lib-fsheet">
     <h3>{t('Filters')}</h3>
+    <h4 className="sec">{t('Brand machines')}</h4>
+    <div className="chips wrap">
+      <button type="button" className={'chip nocap' + (!br ? ' on' : '')} aria-pressed={!br} onClick={() => set(c, e, '')}>{t('All')}</button>
+      <button type="button" className={'chip nocap' + (br === '_all' ? ' on' : '')} aria-pressed={br === '_all'} onClick={() => set(c, e, '_all')}>{t('Brand machines')}</button>
+      {MACHINE_BRANDS.map(b => (
+        <button type="button" key={b.id} className={'chip nocap' + (br === b.id ? ' on' : '')} aria-pressed={br === b.id} onClick={() => set(c, e, br === b.id ? '' : b.id)}>
+          {brandLabel(b)}
+        </button>
+      ))}
+    </div>
     {catOpts.length > 1 && <>
       <h4 className="sec">{t('Exercise type')}</h4>
       <div className="chips wrap">

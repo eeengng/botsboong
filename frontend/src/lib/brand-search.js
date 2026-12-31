@@ -4,6 +4,7 @@
 // of the search that are not part of the brand narrow by name, so "life fitness press" keeps the
 // presses. A brand word needs two letters, so "a" does not reach every brand. Nothing is stored.
 import { cleanBrand } from './gym-split.js'
+import { MACHINE_BRAND_BY_ID } from './brand-machines.ts'
 import { searchExercises } from './exercises.ts'
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -41,13 +42,15 @@ export function brandHits(list, S, q) {
   const whole = brandKey(q)
   if (whole.length < 2) return out
   const index = brandIndex(S)
-  if (!index.size) return out
   const words = String(q).trim().split(/\s+/).filter(Boolean)
   for (const ex of list || []) {
-    const brands = index.get(ex?.id)
-    if (!brands) continue
+    const ownBrands = index.get(ex?.id) || []
+    const presetMeta = ex?.brandId ? MACHINE_BRAND_BY_ID[ex.brandId] : null
+    const brands = presetMeta ? [...ownBrands, presetMeta.name, presetMeta.ko, ...presetMeta.aliases] : ownBrands
+    if (!brands.length) continue
     for (const brand of brands) {
       const b = brandKey(brand)
+      if (!b) continue
       if (b.includes(whole)) { out.add(ex.id); break }
       // Some words name the brand, the others the exercise.
       const rest = words.filter(w => brandKey(w).length < 2 || !b.includes(brandKey(w)))

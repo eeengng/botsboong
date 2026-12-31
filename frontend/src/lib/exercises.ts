@@ -1,4 +1,5 @@
 import { EXDB, EXALIAS } from './exercises-data.js'
+import { buildBrandMachineCatalogue } from './brand-machines.ts'
 import MUSCLE_MAP from './exercise-muscle-map.json' with { type: 'json' }
 import V13_IDS from './catalogue-v13-ids.json' with { type: 'json' }
 import { t, getVersion, exerciseNameSearchText, bindOwnExercise } from './i18n-core.ts'
@@ -34,7 +35,11 @@ const catalogueExercise = (ex: CatalogueExercise): CatalogueExercise => {
   return out
 }
 
-export const CATALOGUE: CatalogueExercise[] = EXDB.map(catalogueExercise)
+const BASE_CATALOGUE: CatalogueExercise[] = EXDB.map(catalogueExercise)
+export const CATALOGUE: CatalogueExercise[] = [
+  ...BASE_CATALOGUE,
+  ...buildBrandMachineCatalogue(BASE_CATALOGUE),
+]
 
 // The generated dataset already supplies secondary muscles for most exercises. Keep the
 // handful of conservative catalogue additions that are useful to the muscle map here so a

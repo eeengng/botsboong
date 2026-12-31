@@ -235,9 +235,10 @@ export const exerciseNameFor = (ex: Partial<Exercise> | null | undefined): strin
 export const exerciseOwnName = (ex: Partial<Exercise> | null | undefined): string => {
   // A language that chose "English names only" sees the canonical catalogue title, not the
   // translation — and never the parenthetical either. Custom exercises keep their exact name.
-  if (enOnly) return ex?.n || ''
-  const translated = exerciseNames && ex && exerciseNames[ex.id!]
-  if (!translated) return ex?.n || ''
+  if (!ex) return ''
+  if (enOnly) return ex.n || ''
+  const translated = (exerciseNames && exerciseNames[ex.id!]) || (baseLang(lang) === 'ko' && ex.ko) || null
+  if (!translated) return ex.n || ''
   const own = sentenceCase(translated)
   // Some names (Burpee, Pilates, brand/model terms) are the established term in the target
   // language too. Repeating an identical loanword in parentheses adds noise rather than
@@ -301,8 +302,9 @@ export const exerciseAsTypedClass = (ex: Partial<Exercise> | null | undefined): 
 
 // Search both the localized and canonical English title without changing persisted data.
 export const exerciseNameSearchText = (ex: Partial<Exercise> | null | undefined): string => {
-  const translated = exerciseNames && ex && exerciseNames[ex.id!]
-  return translated ? `${translated} ${ex.n}` : (ex?.n || '')
+  const translated = (exerciseNames && ex && exerciseNames[ex.id!]) || ex?.ko || ''
+  const brand = ex?.brand ? `${ex.brand} ${ex.brandKo || ''}` : ''
+  return [translated, ex?.n || '', brand].filter(Boolean).join(' ')
 }
 
 // Called by i18n.js's setLang once the locale pack has been loaded — kept here rather than

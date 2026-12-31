@@ -6645,4 +6645,5 @@ export default {
   'Web search': 'Web search',
   'Web search enabled for Coach': 'Web search enabled for Coach',
   'Web search turned off': 'Web search turned off',
+  'Brand machines': 'Brand machines',
 }

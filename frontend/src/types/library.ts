@@ -48,6 +48,13 @@ export interface Exercise {
   id: string
   /** The name, in English (the locale packs translate it). */
   n?: string
+  /** Optional Korean preset title for built-in brand machines. */
+  ko?: string
+  /** Optional commercial machine brand id / display names (lib/brand-machines.ts). */
+  brandId?: string
+  brand?: string
+  brandKo?: string
+  baseId?: string
   /** Body part: 'chest', 'upper legs', 'cardio', … (a custom exercise may store null) */
   bp?: string | null
   /** Equipment: 'barbell', 'dumbbell', 'body weight', … */
