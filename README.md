@@ -17,9 +17,10 @@
 | 영역 | 요약 |
 | :--- | :--- |
 | **🥗 스마트 식단 & 식사 사진 AI** | 운동량 연동 목표 칼로리 자동 계산 · 식사 사진 업로드 시 Gemini AI로 음식·중량·영양성분 추론 · 한국 식약처/표준데이터 다중 DB & 바코드 스캔 |
-| **🥤 프로틴 재고 & 단성비 비교** | 가격·영양성분 다중 스크린샷 자동 인식 · 1통 단위 잔량 + 미개봉 재고 추적 · 단백질 20g당 가격(단성비) 자동 랭킹 |
-| **💊 영양제 & GLP-1 약제 관리** | 해외 영양제(NIH DSLD 20만+) 검색 & 라벨 OCR · 26종 영양소 권장량(RDA/UL) 실시간 비교 · 복용 알림 · 마운자로·위고비 주간 스케줄 |
-| **🏋️ 근력 운동 & 헬스 커넥트 유산소** | 5,600+ 운동 카탈로그 · 점진적 과부하 엔진 · 갤럭시 핏/삼성 헬스 유산소(심박수 Zone 1~5·속도·케이던스) 연동 · Hevy/Strong CSV 마이그레이션 |
+| **🥤 프로틴 · 💊 영양제 & 쇼핑 공유 스캐너** | 쿠팡/네이버/iHerb 공유하기 → 인앱 브라우저 스캐너 & 실시간 순위 미리보기 · 1통 단위 재고 추적 · 단성비/가성비 자동 랭킹 · 26종 영양소 RDA/UL · GLP-1 스케줄 |
+| **😴 수면 대시보드 & 수면 점수** | 헬스 커넥트 4단계 수면(깊은/REM/얕은/깸) & 낮잠 자동 연동 · 100점 수면 점수 & 맞춤 회복 조언 · 7일 수면 밸런스 분석 |
+| **🤖 학술 근거 기반 AI 코치** | 공신력 학술 레퍼런스 팩(`v2026.12.1`) 기반 출처 명시 답변 · 1탭 실시간 웹 검색(Google Grounding) · 답변 잘림 자동 감지 · SNS 스타일 부드러운 채팅 UI |
+| **🏋️ 근력 운동 & 헬스 커넥트 유산소** | 5,600+ 운동 카탈로그 · 점진적 과부하 엔진 · 홈 주간 캘린더 지난 운동 기록 상세 조회 · 갤럭시 핏/삼성 헬스 유산소(심박수 Zone 1~5·속도·케이던스) 연동 · Hevy/Strong CSV 마이그레이션 |
 | **📊 체성분 대시보드** | 샤오미 홈·인바디 캡처 OCR(골격근량/체지방량) · 순수 체지방 감량 비중 리포트 · 5대 핵심 지표 추세 차트 |
 | **🔒 프라이버시 & 로컬 퍼스트** | 모든 데이터와 API 키는 사용자 기기 보안 저장소에만 보관(외부 수집·전송 없음) |
 
@@ -27,9 +28,9 @@
 
 ## 📱 빠른 설치 및 실행
 
-* **🤖 Android (정식 서명 APK):** [GitHub Releases](https://github.com/eeengng/botsboong/releases) 최신 버전(`v1.8.2`)에서 **`BotsboongHelper-v1.8.2-android.apk`** 다운로드 *(v1.4.7 이상에서는 삭제 없이 바로 덮어쓰기 업데이트 가능)*
+* **🤖 Android (정식 서명 APK):** [GitHub Releases](https://github.com/eeengng/botsboong/releases) 최신 버전(`v1.9.0`)에서 **`BotsboongHelper-v1.9.0-android.apk`** 다운로드 *(v1.4.7 이상에서는 삭제 없이 바로 덮어쓰기 업데이트 가능)*
 * **🌐 iOS / 웹 PWA (즉시 실행):** **[https://eeengng.github.io/botsboong/](https://eeengng.github.io/botsboong/)** 접속 → iPhone Safari `공유 → 홈 화면에 추가`
-* **🍎 iOS Unsigned IPA (SideStore / AltStore):** Releases Assets에서 **`BotsboongHelper-v1.8.2-ios-unsigned.ipa`** 다운로드
+* **🍎 iOS Unsigned IPA (SideStore / AltStore):** Releases Assets에서 **`BotsboongHelper-v1.9.0-ios-unsigned.ipa`** 다운로드
 
 ---
 
@@ -90,6 +91,15 @@
 * **샤오미 홈 · 인바디 캡처 OCR:** 스크린샷에서 날짜·체중·BMI·체지방률·골격근량(SMM)·체지방량을 추출하며, 저장 전 검토·수정 및 기존 기록 편집/삭제를 지원합니다.
 * **감량 퀄리티 리포트:** 전체 체중 변화 중 순수 체지방이 차지하는 비중(%)과 주차별 감량 궤적, 5대 핵심 지표 추세 차트, 30일 체중 × 섭취량 상관 분석을 제공합니다.
 
+### 6. 😴 수면 대시보드 & 100점 수면 점수 (`/sleep`)
+* **헬스 커넥트 4단계 수면 & 낮잠 연동:** 깊은 수면 · REM · 얕은 수면 · 깸 4단계 비율과 낮잠 세션을 자동 병합해 분석하며, 홈 대시보드 카드에서 최근 수면 요약을 바로 확인할 수 있습니다.
+* **100점 수면 점수 & 7일 수면 밸런스:** 수면 시간(45점) · 효율(20점) · 깊은 수면(15점) · REM(10점) · 취침 규칙성(10점)을 종합해 직관적인 점수와 맞춤 회복 조언을 제공하며, 7일 목표 수면 대비 누적 초과/부채(밸런스)를 추적합니다.
+
+### 7. 🤖 학술 근거 기반 AI 코치 & 쇼핑몰 공유 스캐너
+* **큐레이션 학술 레퍼런스 팩 (`v2026.12.1`):** 근비대·근력·영양·유산소·수면 분야의 최신 공신력 논문·가이드라인을 도메인별 선택 주입해 토큰 효율을 유지하고, 모든 핵심 조언에 `[출처: ...]`를 명시합니다. `근거` 탭에서 버전별 업데이트 내역과 핵심 요약을 확인하고 앱 재빌드 없이 최신화할 수 있습니다.
+* **1탭 실시간 웹 검색 & SNS 스타일 채팅 UI:** 입력창 상단의 `웹 검색` 칩으로 필요 시 Google Search Grounding을 켜고 끌 수 있으며, 출력 토큰 제한으로 답변이 잘리면 자동으로 안내 배너와 `이어서 답변` 버튼을 표시합니다.
+* **쇼핑몰 공유 인앱 스캐너 (Android):** 쿠팡·네이버·iHerb 등에서 `공유하기 → Botsboong Helper`를 선택하면 0-토큰 텍스트 파싱 + 인앱 브라우저 가격/성분표 캡처 스캐너로 프로틴 단성비·영양제 가성비 순위를 즉시 미리보고 저장할 수 있습니다.
+
 ---
 
 ## 🏷️ 버전별 업데이트 내역
@@ -98,7 +108,8 @@
 
 | 버전 | 주요 업데이트 내용 | 바로가기 |
 | :--- | :--- | :---: |
-| **[v1.8.2](https://github.com/eeengng/botsboong/releases/tag/v1.8.2)** *(최신)* | **MFDS DB 연결 사전 테스트 후 활성화(활용신청 미승인·키 미등록·CORS 안내)** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.2) |
+| **[v1.9.0](https://github.com/eeengng/botsboong/releases/tag/v1.9.0)** *(최신)* | **수면 대시보드 & 100점 수면 점수·맞춤 조언(헬스 커넥트 4단계+낮잠)** · **AI 코치 학술 근거 팩(`v2026.12.1`)·`근거` 탭·1탭 웹 검색·답변 잘림 감지·부드러운 SNS 채팅 UI** · **쿠팡/쇼핑몰 공유 인앱 스캐너(가격/성분 자동 인식 & 실시간 단성비/가성비 순위)** · **홈 주간 캘린더 지난 운동 상세 조회** · **이미지 메모리 누수 제거 등 안정성 리팩토링** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.9.0) |
+| **[v1.8.2](https://github.com/eeengng/botsboong/releases/tag/v1.8.2)** | **MFDS DB 연결 사전 테스트 후 활성화(활용신청 미승인·키 미등록·CORS 안내)** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.2) |
 | **[v1.8.1](https://github.com/eeengng/botsboong/releases/tag/v1.8.1)** | **MFDS 다중 DB 선택(전국통합·음식·가공식품 표준데이터) 및 개별 DB 추가** · **Gemini API 미등록 시 전 OCR 화면 `API 키 발급 ↗` 바로가기 추가** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.1) |
 | **[v1.8.0](https://github.com/eeengng/botsboong/releases/tag/v1.8.0)** | **식사 사진 AI 분석 (Gemini 음식·중량 추론 → 확인·수정 후 등록)** · **영양제 보유중 `보정` 기능 추가** · **영양제 가성비 탭 명칭 변경(`가성비`)** · **README & 전체 릴리스 노트 최신화** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.8.0) |
 | **[v1.7.1](https://github.com/eeengng/botsboong/releases/tag/v1.7.1)** | **어제 식단 복사 실행 취소(롤백)** · **헬스 커넥트 유산소 세션 재선택 허용** · **영양제 1통 단위 재고(`개봉 통 + 미개봉 통`)** · **영양 탭 좌우 스와이프 전환** | [릴리즈 · APK/IPA](https://github.com/eeengng/botsboong/releases/tag/v1.7.1) |

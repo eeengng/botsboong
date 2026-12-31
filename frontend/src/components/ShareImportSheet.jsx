@@ -18,6 +18,7 @@ import {
 import {
   dataUrlToFile, parseSharedProductText, previewProteinRank, previewSupplementRank,
 } from '../lib/nutrition/share-import.ts'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
@@ -31,12 +32,12 @@ export function ShareImportSheet({ share, close }) {
 
   const [kind, setKind] = useState(initial.kind)
   const [url, setUrl] = useState(initial.url || '')
-  const [photos, setPhotos] = useState(() => {
+  const { photos, addFiles, addEntries, removeAt: removePhoto } = usePhotoList(() => {
     const arr = Array.isArray(share?.images) ? share.images : []
     return arr
       .map((dataUrl, i) => ({ file: dataUrlToFile(dataUrl, `shared-${i}.jpg`), url: dataUrl }))
       .filter(x => x.file)
-  })
+  }, 6)
   const [parsing, setParsing] = useState(false)
   const [note, setNote] = useState('')
   const [keyOpen, setKeyOpen] = useState(false)
@@ -156,8 +157,7 @@ export function ShareImportSheet({ share, close }) {
         .map((d, i) => ({ file: dataUrlToFile(d, `scan-${Date.now()}-${i}.jpg`), url: d }))
         .filter(x => x.file)
       if (added.length) {
-        const next = [...photos, ...added].slice(0, 6)
-        setPhotos(next)
+        const next = addEntries(added)
         await runOcr(next.map(p => p.file), kind)
       }
     } catch (e) {
@@ -169,13 +169,7 @@ export function ShareImportSheet({ share, close }) {
     const picked = [...(e.target.files || [])]
     e.target.value = ''
     if (!picked.length) return
-    const added = picked.map(file => {
-      let u = null
-      try { u = URL.createObjectURL(file) } catch { /* */ }
-      return { file, url: u }
-    })
-    const next = [...photos, ...added].slice(0, 6)
-    setPhotos(next)
+    const next = addFiles(picked)
     await runOcr(next.map(p => p.file), kind)
   }
 
@@ -372,7 +366,7 @@ export function ShareImportSheet({ share, close }) {
             {photos.map((p, idx) => (
               <div className="nut-thumb" key={idx}>
                 {p.url && <img src={p.url} alt="" />}
-                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => setPhotos(l => l.filter((_, i) => i !== idx))}>
+                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removePhoto(idx)}>
                   <Icon name="xmark" />
                 </button>
               </div>

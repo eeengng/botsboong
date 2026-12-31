@@ -26,7 +26,7 @@ import { MOBILE } from '../lib/mobile.js'
 import { scheduleModeOf } from '../lib/rotation.js'
 import ChatInput from '../components/ChatInput.jsx'
 import {
-  coachAvailable, hasConsent, emptyCoach, appendChat, recordTiming, estimateMs, profileLines,
+  coachAvailable, hasConsent, emptyCoach, appendChat, recordTiming, profileLines,
   markStale, applicable, applyChangeSet, applyCreatedPlan, recordDismissal, recordDebrief, decisionBody, logEntry,
   changeTitle, changeValues, changeMeaning, exName, canRevert, revertLast
 } from '../lib/coach.js'
@@ -36,7 +36,7 @@ import { useCoachStatus, requestReview, requestDebrief, requestPlan, refinePlan,
 import { AiConsentSection } from '../components/CoachConsentSheet.jsx'
 import { ActionCards, Sources } from '../components/CoachActions.jsx'
 import { CoachEvidenceTab } from '../components/CoachEvidenceTab.jsx'
-import { CoachSeesSection } from '../components/CoachSees.jsx'
+import { CoachSeesSection, webBlocker } from '../components/CoachSees.jsx'
 import { useCoachGate } from '../lib/use-coach-gate.js'
 import { confirmSheet } from '../sheets.jsx'
 import { EXIDX } from '../lib/exercises.ts'
@@ -70,7 +70,9 @@ export default function CoachChat() {
   // The message box opened into a tall editor (components/ChatInput.jsx); closed again on send.
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [showJump, setShowJump] = useState(false)
   const endRef = useRef(null)
+  const nearBottomRef = useRef(true)
   const prevJob = useRef(null)
   const coachMode = coachLocal?.mode
 
@@ -153,16 +155,43 @@ export default function CoachChat() {
   useEffect(() => { if (ready) recheckCadence().catch(() => {}) }, [ready])
 
   useEffect(() => {
-    if (coachTab === 'chat' && typeof endRef.current?.scrollIntoView === 'function') {
-      endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    const onScroll = () => {
+      const dist = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight)
+      const near = dist < 160
+      nearBottomRef.current = near
+      setShowJump(!near && dist > 260)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    if (coachTab === 'chat' && nearBottomRef.current && typeof endRef.current?.scrollIntoView === 'function') {
+      requestAnimationFrame(() => {
+        endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+      })
     }
   }, [S.coach?.chat?.length, !!job, !!pending, coachTab])
+
+  const scrollToBottom = () => {
+    nearBottomRef.current = true
+    setShowJump(false)
+    endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+  }
 
   if (!ready) return null
   const coach = S.coach || emptyCoach()
   // Decided here but the server has not caught up yet: the card must not come back for a second tap.
   const live = pending && !(coach.log || []).some(l => l.proposalId === pending.id) ? pending : null
   const community = !!config?.coach?.community && !DEMO && !(MOBILE && coachMode === 'byok')
+  const webDisabledReason = webBlocker(config, coachLocal)
+  const webOn = coach.web === true && !webDisabledReason
+  const toggleWeb = () => {
+    if (webDisabledReason) { toast(webDisabledReason); return }
+    const next = !webOn
+    update(s => { s.coach = s.coach || emptyCoach(); s.coach.web = next })
+    toast(next ? t('Web search enabled for Coach') : t('Web search turned off'))
+  }
 
   const send = async () => {
     const msg = text.trim()
@@ -179,6 +208,7 @@ export default function CoachChat() {
       update(s => appendChat(s, { role: 'user', kind: 'text', text: msg }))
       setText('')
       setExpanded(false)
+      nearBottomRef.current = true
       refresh()
     } catch (e) {
       // A server that refuses the job says so in English, with its class beside it: the class
@@ -291,7 +321,7 @@ export default function CoachChat() {
             return <Message key={m.id} m={m} grouped={grouped} S={S} profile={coach.profile} openSheet={openSheet} onContinue={idle && !busy ? askContinue : null} />
           })}
 
-          {job && <Typing S={S} kind={job.kind} coachLocal={coachLocal} config={config} />}
+          {job && <Typing S={S} kind={job.kind} startedAt={job.startedAt} webOn={webOn} coachLocal={coachLocal} config={config} />}
 
           {live && !job && live.kind === 'adapt' && <div className="msg coach" style={{ maxWidth: '100%', width: '100%' }}>
             <AdaptProposal p={live} onDone={refresh} />
@@ -305,8 +335,19 @@ export default function CoachChat() {
           <div ref={endRef} />
         </div>
 
+        {showJump && (
+          <button type="button" className="chat-jump" onClick={scrollToBottom} aria-label={t('Scroll to bottom')}>
+            <Icon name="chevronDown" />
+          </button>
+        )}
+
         <div className="composer">
           {idle && !busy && <div className="chips-row">
+            {!webDisabledReason && (
+              <button type="button" className={'qchip' + (webOn ? ' on' : '')} onClick={toggleWeb}>
+                <Icon name="magnifier" />{webOn ? t('Web ON') : t('Web search')}
+              </button>
+            )}
             <button className="qchip" onClick={askReview}><Icon name="sparkles" />{t('Review my training')}</button>
             {!!lastWorkout && <button className="qchip" onClick={askDebrief}><Icon name="checkCircle" />{t('Last workout')}</button>}
             {!!(S.routines || []).length && <button className="qchip" onClick={pickRoutine}><Icon name="wrench" />{t('Improve a routine')}</button>}
@@ -384,28 +425,29 @@ function Message({ m, grouped, S, profile, openSheet, onContinue }) {
   return null
 }
 
-function Typing({ S, kind, coachLocal, config }) {
-  const ms = estimateMs(S)
-  // "Local" on either side: the phone's own OpenAI-compatible endpoint, or the server's —
-  // /api/config names the provider, and a model on the owner's box is nothing like a cloud API.
+function Typing({ S, kind, startedAt, webOn, coachLocal, config }) {
+  const [elapsed, setElapsed] = useState(() => (startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0))
+  useEffect(() => {
+    const t0 = startedAt || Date.now()
+    const id = setInterval(() => setElapsed(Math.max(0, Math.floor((Date.now() - t0) / 1000))), 1000)
+    return () => clearInterval(id)
+  }, [startedAt])
+
   const local = (coachLocal?.mode === 'byok' && coachLocal?.provider === 'compatible') || config?.coach?.provider === 'compatible'
-  let eta
-  if (ms) {
-    const min = Math.round(ms / 60000)
-    eta = min < 1 ? t('Usually under a minute.') : t('Usually about {0} min.', min)
-  } else {
-    // Until a job has been measured, "a minute or two" is a cloud number — say nothing for a
-    // local model rather than something wrong; the next line already warns it takes longer.
-    eta = local ? '' : t('This usually takes a minute or two.')
-  }
-  const doing = kind === 'create' ? t('Building your plan…') : kind === 'debrief' ? t('Looking at that session…') : kind === 'ask' ? t('Thinking about your question…') : kind === 'adapt' ? t('Looking at your workout…') : t('Reading your training…')
+  const stageText = elapsed < 4
+    ? (kind === 'create' ? t('Building your plan…') : kind === 'debrief' ? t('Looking at that session…') : kind === 'ask' ? (webOn ? t('Searching the web & reading your log…') : t('Reading your log & evidence…')) : t('Reading your training…'))
+    : elapsed < 12
+      ? (webOn ? t('Checking external sources…') : t('Cross-checking evidence guidelines…'))
+      : t('Drafting your answer…')
+  const mm = Math.floor(elapsed / 60)
+  const ss = String(elapsed % 60).padStart(2, '0')
   return <div className="msg coach">
-    <div className="bub typing"><i /><i /><i /></div>
-    <div className="typing-eta">
-      {doing} {eta}
-      {local ? ' ' + t('A local model can take longer.') : ''}
-      {' ' + t('Feel free to leave, it keeps going.')}
+    <div className="bub typing typing-shimmer">
+      <span className="typing-dots"><i /><i /><i /></span>
+      <span className="typing-stage">{stageText}</span>
+      <span className="typing-clk">{mm}:{ss}</span>
     </div>
+    {local && <div className="typing-eta">{t('A local model can take longer.')}</div>}
   </div>
 }
 

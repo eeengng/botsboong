@@ -11,6 +11,7 @@ import {
   parseProteinImages, parseProteinText, proteinInventoryOf, proteinMetrics,
   saveCompareItem, saveProteinItem, setVisionApiKey,
 } from '../lib/nutrition/protein.ts'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
@@ -21,7 +22,7 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
   const S = useStore(st => st.S)
   const isEdit = Boolean(editItem?.id)
   const fileRef = useRef(null)
-  const [photos, setPhotos] = useState([]) // [{ file, url }]
+  const { photos, addFiles, removeAt: removePhoto } = usePhotoList([], 6)
   const [parsing, setParsing] = useState(false)
   const [parseNote, setParseNote] = useState('')
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -106,22 +107,8 @@ export function ProteinFormSheet({ mode = 'inventory', editItem = null, close })
     const picked = [...(e.target.files || [])]
     e.target.value = ''
     if (!picked.length) return
-    const added = picked.map(file => {
-      let url = null
-      try { url = URL.createObjectURL(file) } catch { /* test env */ }
-      return { file, url }
-    })
-    const nextPhotos = [...photos, ...added].slice(0, 6)
-    setPhotos(nextPhotos)
+    const nextPhotos = addFiles(picked)
     await runImageParse(nextPhotos.map(p => p.file))
-  }
-
-  const removePhoto = idx => {
-    setPhotos(list => {
-      const removed = list[idx]
-      if (removed?.url) try { URL.revokeObjectURL(removed.url) } catch { /* */ }
-      return list.filter((_, i) => i !== idx)
-    })
   }
 
   const saveGeminiKey = async () => {

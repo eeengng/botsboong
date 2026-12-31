@@ -9,6 +9,7 @@ import { scaleMacros } from '../lib/nutrition/macros.ts'
 import { MEAL_SLOT_LABEL, addMealEntry, mealSlotsOf } from '../lib/nutrition/diary.ts'
 import { parseMealPhotoImages } from '../lib/nutrition/food-client.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
@@ -20,7 +21,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
   const slotLabel = sc => (sc.label ? sc.label : t(MEAL_SLOT_LABEL[sc.id] || sc.id))
 
   const [slot, setSlot] = useState(initialSlot)
-  const [photos, setPhotos] = useState([])
+  const { photos, addFiles, removeAt: removePhoto } = usePhotoList([], 4)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [drafts, setDrafts] = useState([])
@@ -30,10 +31,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
 
   useEffect(() => {
     getVisionApiKey().then(k => setHasKey(!!k)).catch(() => {})
-    return () => {
-      photos.forEach(p => { if (p.url) try { URL.revokeObjectURL(p.url) } catch { /* */ } })
-    }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   const analyze = async (files, overrideKey) => {
     if (!files.length) return
@@ -66,13 +64,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
     const picked = [...(e.target.files || [])]
     e.target.value = ''
     if (!picked.length) return
-    const added = picked.map(file => {
-      let url = null
-      try { url = URL.createObjectURL(file) } catch { /* */ }
-      return { file, url }
-    })
-    const next = [...photos, ...added].slice(0, 4)
-    setPhotos(next)
+    const next = addFiles(picked)
     await analyze(next.map(p => p.file))
   }
 
@@ -174,11 +166,7 @@ export function MealPhotoSheet({ iso, initialSlot = 'lunch', close }) {
                   type="button"
                   className="nut-thumb-x"
                   aria-label={t('Delete')}
-                  onClick={() => setPhotos(list => {
-                    const rm = list[idx]
-                    if (rm?.url) try { URL.revokeObjectURL(rm.url) } catch { /* */ }
-                    return list.filter((_, i) => i !== idx)
-                  })}
+                  onClick={() => removePhoto(idx)}
                 >
                   <Icon name="xmark" />
                 </button>

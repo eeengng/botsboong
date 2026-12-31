@@ -792,12 +792,20 @@ function sanitizeVisionParsed(obj: unknown): ParsedProteinData {
   if (typeof r.flavor === 'string' && r.flavor.trim()) out.flavor = r.flavor.trim().slice(0, 60)
   if (r.proteinType === 'whey' || r.proteinType === 'soy' || r.proteinType === 'other') out.proteinType = r.proteinType
   else if (out.name) out.proteinType = detectProteinType(out)
+  const looseNum = (v: unknown): number => {
+    if (typeof v === 'number') return v
+    if (typeof v === 'string') {
+      const m = v.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/)
+      return m ? Number(m[0]) : NaN
+    }
+    return NaN
+  }
   const posInt = (v: unknown, lo: number, hi: number) => {
-    const n = Math.round(Number(v))
+    const n = Math.round(looseNum(v))
     return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
   }
   const posDec = (v: unknown, lo: number, hi: number) => {
-    const n = Math.round(Number(v) * 10) / 10
+    const n = Math.round(looseNum(v) * 10) / 10
     return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
   }
   out.packGrams = posInt(r.packGrams, 50, 20000)

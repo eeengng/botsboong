@@ -14,6 +14,7 @@ import { getVisionApiKey, proteinInventoryOf, proteinToFoodItem, setVisionApiKey
 import { getMfdsApiKey, lookupBarcode, parseFoodImages, searchFoods, setMfdsApiKey } from '../lib/nutrition/food-client.ts'
 import { searchKoreanCoreFoods } from '../lib/nutrition/kr-core-foods.ts'
 import { scanCode, webScanner } from '../lib/scan.js'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import CameraScan from './CameraScan.jsx'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import Icon from './Icon.jsx'
@@ -45,7 +46,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
 
   const [creating, setCreating] = useState(false)
   const cfFileRef = useRef(null)
-  const [cfPhotos, setCfPhotos] = useState([])
+  const { photos: cfPhotos, addFiles: addCfFiles, removeAt: removeCfPhoto, clear: clearCfPhotos } = usePhotoList([], 4)
   const [cfParsing, setCfParsing] = useState(false)
   const [cfNote, setCfNote] = useState('')
   const [cfKeyOpen, setCfKeyOpen] = useState(false)
@@ -122,13 +123,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
     if (!pickedFiles.length) return
     setTab('custom')
     setCreating(true)
-    const added = pickedFiles.map(file => {
-      let url = null
-      try { url = URL.createObjectURL(file) } catch { /* test env */ }
-      return { file, url }
-    })
-    const next = [...cfPhotos, ...added].slice(0, 4)
-    setCfPhotos(next)
+    const next = addCfFiles(pickedFiles)
     await runCustomFoodParse(next.map(p => p.file))
   }
 
@@ -236,7 +231,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
       })
     })
     setCreating(false)
-    setCfPhotos([]); setCfNote('')
+    clearCfPhotos(); setCfNote('')
     setCfName(''); setCfBrand(''); setCfKcal(0); setCfPro(0); setCfCarb(0); setCfFat(0)
     if (created) selectFood(created)
   }
@@ -717,7 +712,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                   {cfPhotos.map((p, idx) => (
                     <div className="nut-thumb" key={idx}>
                       {p.url && <img src={p.url} alt="" />}
-                      <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => setCfPhotos(l => l.filter((_, i) => i !== idx))}>
+                      <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removeCfPhoto(idx)}>
                         <Icon name="xmark" />
                       </button>
                     </div>

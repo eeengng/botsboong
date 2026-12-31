@@ -6,6 +6,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { todayISO } from '../lib/format.ts'
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import {
   RDA_TABLE, SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, categoryMetaOf,
   deleteSupplementCompare, deleteSupplementItem, fetchDsldLabel, parseSupplementImages,
@@ -27,7 +28,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   const [dsldHits, setDsldHits] = useState([])
   const [dsldErr, setDsldErr] = useState('')
 
-  const [photos, setPhotos] = useState([])
+  const { photos, addFiles, removeAt: removePhoto } = usePhotoList([], 6)
   const [parsing, setParsing] = useState(false)
   const [parseNote, setParseNote] = useState('')
   const [keyOpen, setKeyOpen] = useState(false)
@@ -139,13 +140,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
     const picked = [...(e.target.files || [])]
     e.target.value = ''
     if (!picked.length) return
-    const added = picked.map(file => {
-      let url = null
-      try { url = URL.createObjectURL(file) } catch { /* */ }
-      return { file, url }
-    })
-    const next = [...photos, ...added].slice(0, 6)
-    setPhotos(next)
+    const next = addFiles(picked)
     await runImageParse(next.map(p => p.file))
   }
 
@@ -304,7 +299,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
             {photos.map((p, idx) => (
               <div className="nut-thumb" key={idx}>
                 {p.url && <img src={p.url} alt="" />}
-                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => setPhotos(l => l.filter((_, i) => i !== idx))}>
+                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removePhoto(idx)}>
                   <Icon name="xmark" />
                 </button>
               </div>
