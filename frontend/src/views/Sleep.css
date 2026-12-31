@@ -1,0 +1,29 @@
+/* Sleep Dashboard (/sleep) & Home card styling */
+.slp-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:10px}
+.slp-big{font-size:1.75rem;font-weight:800;letter-spacing:-.025em;line-height:1.1;font-variant-numeric:tabular-nums}
+.slp-stage-bar{
+  height:12px;border-radius:99px;overflow:hidden;display:flex;background:var(--surface-2);gap:1px
+}
+.slp-stage-bar.sm{height:7px}
+.slp-st-deep{background:#5e5ce6}
+.slp-st-rem{background:#32ade6}
+.slp-st-light{background:#8e8e93}
+.slp-st-awake{background:#ff9f0a}
+
+.slp-legend{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin-top:10px
+}
+.slp-leg-item{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--fs-footnote)}
+.slp-dot{width:8px;height:8px;border-radius:99px;flex:none}
+
+.slp-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.slp-kpi{background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.slp-kpi-v{font-size:1.125rem;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+
+.slp-row{
+  padding:10px 12px;border-radius:12px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px
+}
+.slp-nap-tag{
+  font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;
+  background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)
+}

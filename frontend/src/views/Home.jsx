@@ -41,6 +41,7 @@ import { FastingLine } from '../components/SisterApps.jsx'
 import { ChallengesCard } from '../components/Challenges.jsx'
 import { MeasurementsCard } from '../components/MeasurementsCard.jsx'
 import { NutritionHomeCard } from '../components/NutritionHomeCard.jsx'
+import { SleepHomeCard } from '../components/SleepHomeCard.jsx'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 
@@ -309,6 +310,7 @@ export default function Home() {
         </div>
       ) },
       { id: 'nutrition', node: on('nutrition') && <NutritionHomeCard S={S} /> },
+      { id: 'sleep', node: <SleepHomeCard /> },
       { id: 'bodyweight', node: on('body') && <div className="card">
       {/* one trailing action, Log; the goal lives with the goal line and the weigh-ins below (P2) */}
       <CardHead icon="scale" tint="var(--teal)" title={t('Body weight')} className="bw-head"

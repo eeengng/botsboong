@@ -34,6 +34,7 @@ import { getApiKey } from './coach-secrets.js'
 import { loadCoachDevice, saveCoachDevice, coachLimits } from './coach-device.js'
 import { planHash } from './coach.js'
 import { detectPossibleTruncation, refreshEvidencePack, selectEvidenceForCoach } from './coach-evidence.ts'
+import { sleepGoalMinOf, sleepRecordsOf, sleepSummaryStats } from './sleep.ts'
 import { todayISO } from './format.ts'
 import { t, getLang } from './i18n.js'
 
@@ -265,6 +266,11 @@ async function run(S, kind, opts, d, adapter, myJob, seq, signal) {
     vitals: opts.vitals || null, web: useWeb, routines: opts.routines || null,
     lang: getLang()   // what the app shows, which a profile that never picked a language does not store (#303)
   })
+  const slpRecs = sleepRecordsOf(S)
+  if (slpRecs.length) {
+    const slpStats = sleepSummaryStats(slpRecs, sleepGoalMinOf(S), 7)
+    if (slpStats) payload.sleep7d = slpStats
+  }
   let evMeta = null
   if (S.coach?.evidence !== false) {
     void refreshEvidencePack().catch(() => {})

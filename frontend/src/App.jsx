@@ -101,6 +101,7 @@ const Journal = lazyView(() => import('./views/Journal.jsx'))
 const ProgressPhotos = lazyView(() => import('./views/ProgressPhotos.jsx'))
 const Nutrition = lazyView(() => import('./views/Nutrition.jsx'))
 const BodyComp = lazyView(() => import('./views/BodyComp.jsx'))
+const Sleep = lazyView(() => import('./views/Sleep.jsx'))
 // The trainer dashboard (docs/TRAINERS.md): only for sessions that train someone or lead a gym.
 const Trainer = lazyView(() => import('./views/Trainer.jsx'))
 // The tabs and screens past Home (Stats, History, the Library, Settings, ...) as well: a start
@@ -423,6 +424,7 @@ function Shell() {
       {isOn(S, 'body') && <Route path="/progress-photos" element={<ProgressPhotos />} />}
       {isOn(S, 'body') && <Route path="/measurements" element={<Measurements />} />}
       {isOn(S, 'body') && <Route path="/body-composition" element={<BodyComp />} />}
+      <Route path="/sleep" element={<Sleep />} />
       {isOn(S, 'nutrition') && <Route path="/nutrition" element={<Nutrition />} />}
       {/* The MCP connector's consent screen (api/oauth.js): an assistant sent the browser here. */}
       <Route path="/connect/:id" element={<Connect />} />
