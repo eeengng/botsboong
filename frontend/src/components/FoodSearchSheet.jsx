@@ -17,6 +17,7 @@ import { scanCode, webScanner } from '../lib/scan.js'
 import { usePhotoList } from '../lib/use-photo-list.js'
 import CameraScan from './CameraScan.jsx'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
+import { PhotoThumbStrip } from './PhotoThumbStrip.jsx'
 import Icon from './Icon.jsx'
 import { MfdsConfigBox } from './MfdsConfigBox.jsx'
 import { Button, NumberField, Segmented, TextField } from './ui.jsx'
@@ -707,18 +708,7 @@ export function FoodSearchSheet({ iso, initialSlot = 'lunch', close }) {
                   <GeminiKeyButton hasKey={hasGeminiKey} onClick={() => setCfKeyOpen(o => !o)} style={{ flex: 1 }} />
                 </div>
               </div>
-              {cfPhotos.length > 0 && (
-                <div className="nut-thumb-strip">
-                  {cfPhotos.map((p, idx) => (
-                    <div className="nut-thumb" key={idx}>
-                      {p.url && <img src={p.url} alt="" />}
-                      <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removeCfPhoto(idx)}>
-                        <Icon name="xmark" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <PhotoThumbStrip photos={cfPhotos} onRemove={removeCfPhoto} />
               {cfNote && <div className="small muted" style={{ marginTop: 6 }}>{cfNote}</div>}
             </div>
             {cfKeyOpen && (

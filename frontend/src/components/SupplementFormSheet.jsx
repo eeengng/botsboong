@@ -14,6 +14,7 @@ import {
   searchDsldSupplements, supplementUnitCost, syncSupplementNotifications,
 } from '../lib/nutrition/supplements.ts'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
+import { PhotoThumbStrip } from './PhotoThumbStrip.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Switch, TextField } from './ui.jsx'
 
@@ -294,18 +295,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
             <GeminiKeyButton hasKey={hasKey} onClick={() => setKeyOpen(o => !o)} style={{ flex: 1 }} />
           </div>
         </div>
-        {photos.length > 0 && (
-          <div className="nut-thumb-strip">
-            {photos.map((p, idx) => (
-              <div className="nut-thumb" key={idx}>
-                {p.url && <img src={p.url} alt="" />}
-                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removePhoto(idx)}>
-                  <Icon name="xmark" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+        <PhotoThumbStrip photos={photos} onRemove={removePhoto} />
         {photos.length > 1 && !parsing && (
           <Button size="sm" variant="ghost" onClick={() => runImageParse(photos.map(p => p.file))} style={{ marginTop: 6, width: '100%' }}>
             {t('Re-analyze all {0} screenshots', String(photos.length))}

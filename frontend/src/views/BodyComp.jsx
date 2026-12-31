@@ -14,6 +14,8 @@ import {
 import { getVisionApiKey, setVisionApiKey } from '../lib/nutrition/protein.ts'
 import { medicationLogsOf, medicationsOf } from '../lib/nutrition/medications.ts'
 import { GeminiKeyButton, GeminiKeyPanel } from '../components/GeminiKeyControls.jsx'
+import { PhotoThumbStrip } from '../components/PhotoThumbStrip.jsx'
+import { usePhotoList } from '../lib/use-photo-list.js'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, NumberField, Segmented, TextField } from '../components/ui.jsx'
@@ -42,6 +44,7 @@ export default function BodyComp() {
   const [toolsOpen, setToolsOpen] = useState(false)
 
   // Gemini photo OCR state
+  const { photos: ocrPhotos, addFiles: addOcrPhotos, removeAt: removeOcrPhoto, clear: clearOcrPhotos } = usePhotoList([], 6)
   const [ocrBusy, setOcrBusy] = useState(false)
   const [ocrNote, setOcrNote] = useState('')
   const [ocrDrafts, setOcrDrafts] = useState([])
@@ -84,6 +87,7 @@ export default function BodyComp() {
     const files = [...(e.target.files || [])]
     e.target.value = ''
     if (!files.length) return
+    addOcrPhotos(files)
     setOcrBusy(true)
     setOcrNote('')
     const extracted = []
@@ -142,6 +146,7 @@ export default function BodyComp() {
     })
     if (savedCount > 0) {
       setOcrDrafts([])
+      clearOcrPhotos()
       setOcrNote(t('Imported {0} body composition report(s) from screenshot.', String(savedCount)))
       useUI.getState().toast(t('Imported {0} body composition report(s) from screenshot.', String(savedCount)))
     } else {
@@ -304,6 +309,7 @@ export default function BodyComp() {
           <Button size="sm" variant="primary" icon="camera" disabled={ocrBusy} onClick={() => fileRef.current?.click()} style={{ width: '100%' }}>
             {ocrBusy ? t('Analyzing screenshot...') : t('Select photos')}
           </Button>
+          <PhotoThumbStrip photos={ocrPhotos} onRemove={removeOcrPhoto} />
         </div>
         {ocrNote && <div className="small muted" style={{ marginTop: 8 }}>{ocrNote}</div>}
         {ocrDrafts.length > 0 && (
@@ -351,7 +357,7 @@ export default function BodyComp() {
               </div>
             ))}
             <div className="row" style={{ gap: 8 }}>
-              <Button size="sm" variant="tinted" onClick={() => setOcrDrafts([])} style={{ flex: 1 }}>{t('Cancel')}</Button>
+              <Button size="sm" variant="tinted" onClick={() => { setOcrDrafts([]); clearOcrPhotos() }} style={{ flex: 1 }}>{t('Cancel')}</Button>
               <Button size="sm" variant="primary" onClick={saveOcrDrafts} style={{ flex: 1 }}>{t('Save')}</Button>
             </div>
           </div>

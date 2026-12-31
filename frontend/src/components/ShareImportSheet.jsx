@@ -20,6 +20,7 @@ import {
 } from '../lib/nutrition/share-import.ts'
 import { usePhotoList } from '../lib/use-photo-list.js'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
+import { PhotoThumbStrip } from './PhotoThumbStrip.jsx'
 import Icon from './Icon.jsx'
 import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
@@ -361,18 +362,7 @@ export function ShareImportSheet({ share, close }) {
           </div>
         )}
 
-        {photos.length > 0 && (
-          <div className="nut-thumb-strip">
-            {photos.map((p, idx) => (
-              <div className="nut-thumb" key={idx}>
-                {p.url && <img src={p.url} alt="" />}
-                <button type="button" className="nut-thumb-x" aria-label={t('Delete')} onClick={() => removePhoto(idx)}>
-                  <Icon name="xmark" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+        <PhotoThumbStrip photos={photos} onRemove={removePhoto} />
         {note && <div className="small muted" style={{ marginTop: 6 }}>{note}</div>}
       </div>
 
