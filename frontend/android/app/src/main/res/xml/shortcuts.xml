@@ -62,4 +62,15 @@
             android:action="android.intent.action.VIEW"
             android:data="opengym://stats" />
     </shortcut>
+
+    <shortcut
+        android:shortcutId="nutrition"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_nutrition"
+        android:shortcutShortLabel="@string/shortcut_nutrition"
+        android:shortcutLongLabel="@string/shortcut_nutrition">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="opengym://nutrition" />
+    </shortcut>
 </shortcuts>

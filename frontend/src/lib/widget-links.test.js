@@ -8,6 +8,7 @@ describe('parseWidgetLink', () => {
     expect(parseWidgetLink('opengym://home')).toEqual({ to: '/' })
     expect(parseWidgetLink('opengym://stats')).toEqual({ to: '/stats' })
     expect(parseWidgetLink('opengym://stats/')).toEqual({ to: '/stats' })
+    expect(parseWidgetLink('opengym://nutrition')).toEqual({ to: '/nutrition' })
     expect(parseWidgetLink('opengym://weigh-in')).toEqual({ action: 'weigh-in' })
     expect(parseWidgetLink('opengym://start?r=r1,r2')).toEqual({ action: 'start', ids: ['r1', 'r2'] })
     expect(parseWidgetLink('opengym://start')).toEqual({ action: 'start', ids: [] })

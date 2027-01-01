@@ -232,6 +232,7 @@ public class OpenGymWidgetProvider extends AppWidgetProvider {
             case TROPHY: return R.drawable.ic_widget_trophy;
             case CHART: return R.drawable.ic_widget_chart;
             case MEDAL: return R.drawable.ic_widget_medal;
+            case APPLE: return R.drawable.ic_widget_nutrition;
             default: return R.drawable.ic_widget_flame;
         }
     }

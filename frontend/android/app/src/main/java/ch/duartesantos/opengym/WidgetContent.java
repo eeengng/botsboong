@@ -13,11 +13,11 @@ import org.json.JSONObject;
  * start?r=<routine ids>. Keep the three in step.
  */
 final class WidgetContent {
-    static final String[] KINDS = {"streak", "weight", "week", "next", "records", "volume", "challenges"};
+    static final String[] KINDS = {"streak", "weight", "week", "next", "records", "volume", "challenges", "nutrition"};
     static final String DEFAULT_KIND = "streak";
 
     /** The drawable each kind shows (res/drawable/ic_widget_*). */
-    enum Icon { FLAME, SCALE, CALENDAR, DUMBBELL, TROPHY, CHART, MEDAL }
+    enum Icon { FLAME, SCALE, CALENDAR, DUMBBELL, TROPHY, CHART, MEDAL, APPLE }
 
     final String kind;
     final Icon icon;
@@ -122,6 +122,13 @@ final class WidgetContent {
                 String value = c == null ? "–" : c.optInt("done", 0) + " / " + c.optInt("total", 0);
                 String caption = c == null ? null : (str(c, "next") != null ? str(c, "next") : str(c, "line"));
                 return new WidgetContent(kind, Icon.MEDAL, label(labels, "challenges", "Challenges"), value, caption, "opengym://home", null, 0);
+            }
+            case "nutrition": {
+                JSONObject n = snap.optJSONObject("nutrition");
+                String title = label(labels, "nutrition", "Nutrition");
+                String value = n == null ? "0 kcal" : str(n, "kcalText");
+                String caption = n == null ? null : str(n, "line");
+                return new WidgetContent(kind, Icon.APPLE, title, value == null ? "0 kcal" : value, caption, "opengym://nutrition", null, 0);
             }
             default: {
                 JSONObject st = snap.optJSONObject("streakInfo");

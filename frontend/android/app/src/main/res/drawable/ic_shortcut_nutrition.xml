@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The long-press shortcut Nutrition (res/xml/shortcuts.xml): brand green disc (#a3e635, near-black apple glyph). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFA3E635"
+        android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48Z" />
+    <group android:translateX="12" android:translateY="12">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF0C0E12"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M12,7.2c-2.6,-1.6 -6,-0.2 -6.5,3.2c-0.6,4.1 1.7,9.2 4.4,9.6c1,0.1 1.6,-0.5 2.1,-0.5s1.1,0.6 2.1,0.5c2.7,-0.4 5,-5.5 4.4,-9.6c-0.5,-3.4 -3.9,-4.8 -6.5,-3.2ZM12,7.2c0,-2 1.2,-3.6 3,-4.2" />
+    </group>
+</vector>
