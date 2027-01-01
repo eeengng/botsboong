@@ -17,10 +17,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -67,7 +67,7 @@ jobs:
           ls -lh "BotsboongHelper-${TAG}-ios-unsigned.ipa"
 
       - name: Upload Unsigned iOS IPA Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BotsboongHelper-ios-unsigned-ipa
           path: frontend/ios/App/build/BotsboongHelper-*-ios-unsigned.ipa
