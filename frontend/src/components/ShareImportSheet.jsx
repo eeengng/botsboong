@@ -234,8 +234,16 @@ export function ShareImportSheet({ share, close }) {
     [S, totalGrams, servingG, proteinPerServingG, price],
   )
   const sRank = useMemo(
-    () => previewSupplementRank(S, { category: suppCategory, totalCount, servingCount: labelServingCount || servingCount || 1, primaryActiveAmount, price: Number(price) || 0 }),
-    [S, suppCategory, totalCount, labelServingCount, servingCount, primaryActiveAmount, price],
+    () => previewSupplementRank(S, {
+      category: suppCategory,
+      totalCount,
+      labelServingCount: Math.max(0.5, labelServingCount || 1),
+      servingCount: Math.max(0.5, servingCount || 1),
+      primaryActiveAmount,
+      price: Number(price) || 0,
+      name,
+    }),
+    [S, suppCategory, totalCount, labelServingCount, servingCount, primaryActiveAmount, price, name],
   )
 
   const save = () => {
@@ -278,7 +286,8 @@ export function ShareImportSheet({ share, close }) {
           brand: brand.trim() || undefined,
           category: suppCategory,
           totalCount,
-          servingCount: labelServingCount || servingCount || 1,
+          labelServingCount: Math.max(0.5, labelServingCount || 1),
+          servingCount: Math.max(0.5, servingCount || 1),
           primaryActiveAmount,
           price: Number(price) || 0,
           purchasedDate: todayISO(),
@@ -373,6 +382,11 @@ export function ShareImportSheet({ share, close }) {
         <div>
           <div className="small muted">{kind === 'protein' ? t('Cost per 20g protein') : t('Cost per {0}', catMeta.unitLabel)}</div>
           <div className="nut-cost-big">{fmtWon(kind === 'protein' ? pRank.pricePer20gProtein : sRank.unitCost)}</div>
+          {kind === 'supplement' && sRank.doseCost != null && (
+            <div className="small muted" style={{ marginTop: 2 }}>
+              {t('Per dose ({0})', `${servingCount || 1} ${t('units')}`)}: <strong>{fmtWon(sRank.doseCost)}</strong>
+            </div>
+          )}
         </div>
         <div style={{ textAlign: 'right' }}>
           {(kind === 'protein' ? pRank.rank : sRank.rank) != null && (
@@ -432,7 +446,7 @@ export function ShareImportSheet({ share, close }) {
           <>
             <div className="nut-chips" style={{ margin: 0 }}>
               {SUPPLEMENT_CATEGORIES.map(c => (
-                <button key={c.id} type="button" className={'chip' + (suppCategory === c.id ? ' on' : '')} onClick={() => setSuppCategory(c.id)}>
+                <button key={c.key} type="button" className={'chip' + (suppCategory === c.key ? ' on' : '')} onClick={() => setSuppCategory(c.key)}>
                   {t(c.label)}
                 </button>
               ))}

@@ -249,7 +249,8 @@ export function saveSupplementCompare(
     ...(input.brand ? { brand: String(input.brand).trim().slice(0, 80) } : {}),
     category: input.category || detectSupplementCategory(`${input.brand || ''} ${name}`),
     totalCount: Math.max(1, Math.round(Number(input.totalCount) || 60)),
-    servingCount: Math.max(0.5, Number(input.servingCount) || 1),
+    labelServingCount: Math.max(0.5, Number(input.labelServingCount) || Number(input.servingCount) || 1),
+    servingCount: Math.max(0.5, Number(input.servingCount) || Number(input.labelServingCount) || 1),
     ...(Number(input.primaryActiveAmount) > 0 ? { primaryActiveAmount: Number(input.primaryActiveAmount) } : {}),
     ...(Number(input.price) > 0 ? { price: Math.round(Number(input.price)) } : {}),
     purchasedDate: input.purchasedDate || todayISO(),
@@ -367,29 +368,65 @@ export function supplementStockEstimate(
   }
 }
 
-/** Computes KRW per standard active unit (e.g. per 1,000mg EPA+DHA, per 1,000 IU Vit D, or per serving). */
+/** Normalizes raw probiotic CFU values (e.g. 10,000,000,000 -> 10 Billion CFU). */
+function normalizePrimaryActive(category: SupplementCategory | undefined, rawAmount: number, name?: string): number {
+  let amt = rawAmount
+  if (category === 'probiotic') {
+    if (amt >= 1_000_000) amt = amt / 1_000_000_000
+    if (!(amt > 0) && name) {
+      const mBil = /(\d+(?:\.\d+)?)\s*(?:billion|b\b)\s*(?:cfu)?/i.exec(name)
+      const mKr = /(\d+(?:\.\d+)?)\s*억/i.exec(name)
+      if (mBil) amt = Number(mBil[1])
+      else if (mKr) amt = Number(mKr[1]) / 10
+    }
+  }
+  return amt > 0 ? Math.round(amt * 100) / 100 : 0
+}
+
+/**
+ * Computes KRW per standard active ingredient unit (e.g. per 1,000mg EPA+DHA, per 10B CFU, per 1,000 IU Vit D).
+ * Always uses `labelServingCount` (falls back to `servingCount`) because `primaryActiveAmount` is per label serving.
+ */
 export function supplementUnitCost(item: {
   category?: SupplementCategory
   totalCount?: number
+  labelServingCount?: number
   servingCount?: number
   primaryActiveAmount?: number
+  price?: number
+  name?: string
+}): number | null {
+  const price = Number(item.price)
+  const totalCount = Number(item.totalCount)
+  const labelServing = Math.max(0.5, Number(item.labelServingCount) || Number(item.servingCount) || 1)
+  if (!(price > 0) || !(totalCount > 0)) return null
+  const labelServings = totalCount / labelServing
+  if (!(labelServings > 0)) return null
+  const meta = categoryMetaOf(item.category)
+  if (meta.unitDivisor === 1) {
+    return Math.round(price / labelServings)
+  }
+  const activePerServing = normalizePrimaryActive(item.category, Number(item.primaryActiveAmount) || 0, item.name)
+  if (!(activePerServing > 0)) return Math.round(price / labelServings)
+  const totalActiveUnits = (labelServings * activePerServing) / meta.unitDivisor
+  if (!(totalActiveUnits > 0)) return null
+  return Math.round(price / totalActiveUnits)
+}
+
+/** Computes KRW per user's personal single dose (`servingCount`). */
+export function supplementDoseCost(item: {
+  totalCount?: number
+  servingCount?: number
+  labelServingCount?: number
   price?: number
 }): number | null {
   const price = Number(item.price)
   const totalCount = Number(item.totalCount)
-  const servingCount = Math.max(0.5, Number(item.servingCount) || 1)
+  const myDose = Math.max(0.5, Number(item.servingCount) || Number(item.labelServingCount) || 1)
   if (!(price > 0) || !(totalCount > 0)) return null
-  const servings = totalCount / servingCount
-  if (!(servings > 0)) return null
-  const meta = categoryMetaOf(item.category)
-  if (meta.unitDivisor === 1) {
-    return Math.round(price / servings)
-  }
-  const activePerServing = Number(item.primaryActiveAmount)
-  if (!(activePerServing > 0)) return Math.round(price / servings)
-  const totalActiveUnits = (servings * activePerServing) / meta.unitDivisor
-  if (!(totalActiveUnits > 0)) return null
-  return Math.round(price / totalActiveUnits)
+  const doses = totalCount / myDose
+  if (!(doses > 0)) return null
+  return Math.round(price / doses)
 }
 
 export interface DailyNutrientProgress {
@@ -612,10 +649,11 @@ const SUPP_PROMPT = [
   '"countPerBottle":number,"bottleCount":number,"labelServingCount":number,"price":number,"primaryActiveAmount":number,',
   '"nutrients":[{"key":"vitaminA"|"vitaminC"|"vitaminD"|"vitaminE"|"vitaminK"|"vitaminB1"|"vitaminB2"|"niacin"|"vitaminB5"|"vitaminB6"|"biotin"|"folate"|"vitaminB12"|"epaDha"|"calcium"|"iron"|"iodine"|"magnesium"|"zinc"|"selenium"|"copper"|"manganese"|"chromium"|"molybdenum"|"coq10"|"creatine","amount":number}]}.',
   'IMPORTANT RULES:',
-  '1) "labelServingCount" = Serving Size number on the Supplement Facts label (e.g. "Serving Size 2 Tablets" -> 2). All nutrient amounts MUST be the values per that label serving.',
-  '2) "price" = total KRW paid for THIS product (e.g. "상품 합계: 45,674" for qty 4, NOT a different cart total). "bottleCount" = quantity ordered (e.g. 수량: 4 -> 4). "countPerBottle" = tablets/capsules in 1 bottle (e.g. 60정 -> 60).',
-  '3) Units: vitaminD in IU (convert 1 mcg = 40 IU, e.g. 50 mcg = 2000 IU); vitaminA/vitaminK/biotin/folate/vitaminB12/iodine/selenium/chromium/molybdenum in mcg; vitaminC/vitaminE/vitaminB1/vitaminB2/niacin/vitaminB5/vitaminB6/epaDha/calcium/iron/magnesium/zinc/copper/manganese/coq10 in mg; creatine in g.',
-  '4) Include EVERY matching nutrient row visible on the label (do not skip B1, B2, Niacin, B5, Biotin, Iodine, Copper, Manganese, Chromium, Molybdenum). Omit unknown keys.',
+  '1) "labelServingCount" = exact Serving Size number on the Supplement Facts / Nutrition label (e.g. "Serving Size: 2 Capsules", "2 VegCaps", "2 Softgels", "1일 섭취량: 2정" -> 2). Read the Serving Size line carefully! All nutrient amounts and primaryActiveAmount MUST be the values per that 1 label serving.',
+  '2) "price" = total KRW paid for THIS product (e.g. "상품 합계: 45,674" for qty 4, NOT a different cart total). "bottleCount" = quantity ordered (e.g. 수량: 2 -> 2). "countPerBottle" = capsules/tablets in 1 bottle (e.g. 120캡슐 -> 120).',
+  '3) "primaryActiveAmount" MUST match the category unit per 1 label serving: omega3 = EPA+DHA sum in mg (e.g. 1000); vitaminD = IU (e.g. 2000, 1 mcg = 40 IU); magnesium = elemental Mg in mg; zinc = mg; vitaminC = mg; creatine = g; probiotic = Billion CFU as a number (e.g. "10 Billion CFU" or "100억 CFU" -> 10, "5 Billion CFU" or "50억 CFU" -> 5, "50 Billion CFU" -> 50; NEVER return 1 or 10000000000); multivitamin/vitaminB/other = 1.',
+  '4) Units for nutrients[]: vitaminD in IU (1 mcg = 40 IU); vitaminA/vitaminK/biotin/folate/vitaminB12/iodine/selenium/chromium/molybdenum in mcg; vitaminC/vitaminE/vitaminB1/vitaminB2/niacin/vitaminB5/vitaminB6/epaDha/calcium/iron/magnesium/zinc/copper/manganese/coq10 in mg; creatine in g.',
+  '5) Include EVERY matching nutrient row visible on the label. Omit unknown keys.',
 ].join(' ')
 
 async function fileToHighResBase64(file: File): Promise<{ base64: string; mimeType: string }> {
@@ -701,11 +739,22 @@ export async function parseSupplementImages(
       const cntPerBottle = looseNum(raw.countPerBottle)
       const bCount = looseNum(raw.bottleCount)
       const parsedPrice = looseNum(raw.price)
-      const primaryAmt = looseNum(raw.primaryActiveAmount)
+      const nameStr = raw.name ? String(raw.name).trim() : ''
+      const cat = (raw.category as SupplementCategory | undefined) || (nameStr ? detectSupplementCategory(`${raw.brand || ''} ${nameStr}`) : undefined)
+      const catMeta = categoryMetaOf(cat)
+      let primaryAmt = normalizePrimaryActive(cat, looseNum(raw.primaryActiveAmount), nameStr)
+      if (!(primaryAmt > 0) && catMeta.nutrientKey) {
+        const hit = nutrients.find(n => n.key === catMeta.nutrientKey)
+        if (hit && hit.amount > 0) primaryAmt = hit.amount
+      }
+      if (cat === 'probiotic' && primaryAmt === 1 && nameStr) {
+        const inferred = normalizePrimaryActive('probiotic', 0, nameStr)
+        if (inferred > 0) primaryAmt = inferred
+      }
       const parsed: ParsedSupplementDraft = {
-        ...(raw.name ? { name: String(raw.name).trim() } : {}),
+        ...(nameStr ? { name: nameStr } : {}),
         ...(raw.brand ? { brand: String(raw.brand).trim() } : {}),
-        ...(raw.category ? { category: raw.category as SupplementCategory } : {}),
+        ...(cat ? { category: cat } : {}),
         ...(cntPerBottle > 0 ? { countPerBottle: Math.round(cntPerBottle) } : {}),
         ...(bCount > 0 ? { bottleCount: Math.round(bCount) } : {}),
         ...(lblServing > 0 ? { labelServingCount: lblServing, servingCount: lblServing } : {}),

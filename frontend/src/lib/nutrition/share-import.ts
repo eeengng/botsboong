@@ -2,7 +2,7 @@
 // Protein vs Supplement auto-classifier, and live rank preview against saved comparisons.
 import type { ProteinType, State, SupplementCategory } from '../../types/model.ts'
 import { detectProteinType, parseProteinText, proteinCompareOf, proteinMetrics } from './protein.ts'
-import { supplementCompareOf, supplementUnitCost } from './supplements.ts'
+import { supplementCompareOf, supplementDoseCost, supplementUnitCost } from './supplements.ts'
 
 export interface SharedProductDraft {
   kind: 'protein' | 'supplement'
@@ -105,17 +105,26 @@ export function previewProteinRank(
 /** Computes where a candidate supplement ranks against S.supplementCompare in the same category. */
 export function previewSupplementRank(
   S: Partial<State> | null | undefined,
-  candidate: { category: SupplementCategory; totalCount: number; servingCount: number; primaryActiveAmount: number; price: number },
-): { unitCost: number | null; rank: number | null; total: number } {
+  candidate: {
+    category: SupplementCategory
+    totalCount: number
+    labelServingCount?: number
+    servingCount: number
+    primaryActiveAmount: number
+    price: number
+    name?: string
+  },
+): { unitCost: number | null; doseCost: number | null; rank: number | null; total: number } {
   const cost = supplementUnitCost(candidate)
+  const doseCost = supplementDoseCost(candidate)
   const existing = supplementCompareOf(S || {})
     .filter(it => it.category === candidate.category)
     .map(it => supplementUnitCost(it))
     .filter((v): v is number => v != null && v > 0)
   const total = existing.length + (cost != null ? 1 : 0)
-  if (cost == null) return { unitCost: null, rank: null, total }
+  if (cost == null) return { unitCost: null, doseCost, rank: null, total }
   const cheaper = existing.filter(v => v < cost).length
-  return { unitCost: cost, rank: cheaper + 1, total }
+  return { unitCost: cost, doseCost, rank: cheaper + 1, total }
 }
 
 /** Converts a base64 JPEG/PNG data URL (from Android Share/WebView capture) into a File for OCR. */

@@ -11,7 +11,7 @@ import {
   RDA_TABLE, SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, categoryMetaOf,
   deleteSupplementCompare, deleteSupplementItem, fetchDsldLabel, parseSupplementImages,
   saveSupplementCompare, saveSupplementItem, scaleNutrientsForRda,
-  searchDsldSupplements, supplementUnitCost, syncSupplementNotifications,
+  searchDsldSupplements, supplementDoseCost, supplementUnitCost, syncSupplementNotifications,
 } from '../lib/nutrition/supplements.ts'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import { PhotoThumbStrip } from './PhotoThumbStrip.jsx'
@@ -168,7 +168,8 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
 
   const totalCount = Math.max(1, (countPerBottle || 60) * Math.max(1, bottleCount || 1))
   const catMeta = categoryMetaOf(category)
-  const unitCost = supplementUnitCost({ category, totalCount, servingCount, primaryActiveAmount, price })
+  const unitCost = supplementUnitCost({ category, totalCount, labelServingCount, servingCount, primaryActiveAmount, price, name })
+  const doseCost = supplementDoseCost({ totalCount, labelServingCount, servingCount, price })
   const rdaPreview = scaleNutrientsForRda(nutrients, labelServingCount, servingCount)
 
   const removeThis = () => {
@@ -233,6 +234,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
           brand: brand.trim() || undefined,
           category,
           totalCount,
+          labelServingCount,
           servingCount,
           primaryActiveAmount,
           price,
@@ -313,6 +315,11 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
         <div>
           <div className="small muted">{t('Cost per {0}', catMeta.unitLabel)}</div>
           <div className="nut-cost-big">{fmtWon(unitCost)}</div>
+          {doseCost != null && (
+            <div className="small muted" style={{ marginTop: 2 }}>
+              {t('Per dose ({0})', `${servingCount || 1} ${t('units')}`)}: <strong>{fmtWon(doseCost)}</strong>
+            </div>
+          )}
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="small muted">{totalCount} {t('units')}</div>

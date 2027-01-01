@@ -41,5 +41,21 @@ describe('share-import (0-token shopping link parser & live rank preview)', () =
     const sRank = previewSupplementRank(S, { category: 'omega3', totalCount: 120, servingCount: 1, primaryActiveAmount: 1000, price: 24000 }) // 200원 -> #1 / 2
     expect(sRank.rank).toBe(1)
     expect(sRank.total).toBe(2)
+    expect(sRank.doseCost).toBe(200)
+  })
+
+  it('computes probiotic 10B CFU active unit cost separately from personal dose cost', () => {
+    // Jarro-Dophilus EPS 10 Billion CFU: 120 caps x 2 bottles = 240 caps, label serving = 2 caps, my dose = 1 cap, 47,260 KRW
+    const r = previewSupplementRank({}, {
+      category: 'probiotic',
+      name: 'Jarro-Dophilus EPS 10 Billion CFU',
+      totalCount: 240,
+      labelServingCount: 2,
+      servingCount: 1,
+      primaryActiveAmount: 10,
+      price: 47260,
+    })
+    expect(r.unitCost).toBe(394) // 47260 / 120 label servings (each 10B CFU)
+    expect(r.doseCost).toBe(197) // 47260 / 240 personal doses (1 cap each)
   })
 })

@@ -357,6 +357,7 @@ export interface SupplementCompareItem {
   brand?: string
   category?: SupplementCategory
   totalCount?: number
+  labelServingCount?: number
   servingCount?: number
   primaryActiveAmount?: number
   price?: number

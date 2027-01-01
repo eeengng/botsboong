@@ -10,7 +10,7 @@ import { todayISO } from '../lib/format.ts'
 import {
   SCHEDULE_SLOTS, SUPPLEMENT_CATEGORIES, calibrateSupplementStock, categoryMetaOf,
   dailyMicronutrientSummary, deleteSupplementCompare, deleteSupplementItem,
-  supplementCompareOf, supplementDayOf, supplementInventoryOf, supplementStockEstimate,
+  supplementCompareOf, supplementDayOf, supplementDoseCost, supplementInventoryOf, supplementStockEstimate,
   supplementUnitCost, syncSupplementNotifications, toggleSupplementTaken,
 } from '../lib/nutrition/supplements.ts'
 import {
@@ -646,6 +646,7 @@ export function SupplementsTab({ iso }) {
                   </button>
                   {!isCollapsed && items.map((item, idx) => {
                     const unitCost = supplementUnitCost(item)
+                    const doseCost = supplementDoseCost(item)
                     return (
                       <div className={'card' + (idx === 0 ? ' nut-rank-best' : '')} key={item.id}>
                         <div className="row between" style={{ gap: 8 }}>
@@ -670,6 +671,11 @@ export function SupplementsTab({ iso }) {
                               {fmtWon(unitCost)}
                             </div>
                             <div className="small dim">/ {cat.unitLabel}</div>
+                            {doseCost != null && (
+                              <div className="small muted" style={{ marginTop: 2 }}>
+                                {t('Per dose ({0})', `${item.servingCount || 1} ${t('units')}`)} {fmtWon(doseCost)}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="row" style={{ justifyContent: 'flex-end', gap: 4, marginTop: 6 }}>

@@ -6675,4 +6675,5 @@ export default {
   'Web search enabled for Coach': 'Web search enabled for Coach',
   'Web search turned off': 'Web search turned off',
   'Brand machines': 'Brand machines',
+  'Per dose ({0})': 'Per dose ({0})',
 }
