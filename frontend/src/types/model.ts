@@ -301,6 +301,7 @@ export type SupplementCategory =
   | 'vitaminB'
   | 'probiotic'
   | 'creatine'
+  | 'medicine'
   | 'other'
 
 /** Time-of-day routine slot for supplement/meal scheduling. */

@@ -13,10 +13,13 @@ import {
   saveSupplementCompare, saveSupplementItem, scaleNutrientsForRda,
   searchDsldSupplements, supplementDoseCost, supplementUnitCost, syncSupplementNotifications,
 } from '../lib/nutrition/supplements.ts'
+import {
+  KR_DRUG_PORTAL_URL, krDrugHitToDraft, searchKrDrugs,
+} from '../lib/nutrition/kr-drugs.ts'
 import { GeminiKeyButton, GeminiKeyPanel } from './GeminiKeyControls.jsx'
 import { PhotoThumbStrip } from './PhotoThumbStrip.jsx'
 import Icon from './Icon.jsx'
-import { Button, NumberField, Switch, TextField } from './ui.jsx'
+import { Button, NumberField, Segmented, Switch, TextField } from './ui.jsx'
 
 const fmtWon = n => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '₩')
 
@@ -24,6 +27,7 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   const isEdit = Boolean(editItem?.id)
   const fileRef = useRef(null)
 
+  const [searchDb, setSearchDb] = useState(editItem?.category === 'medicine' ? 'krdrug' : 'dsld')
   const [dsldQ, setDsldQ] = useState('')
   const [dsldBusy, setDsldBusy] = useState(false)
   const [dsldHits, setDsldHits] = useState([])
@@ -82,13 +86,21 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   const runDsldSearch = async e => {
     e?.preventDefault()
     const q = dsldQ.trim()
-    if (!q) return
+    if (!q && searchDb === 'dsld') return
     setDsldBusy(true)
     setDsldErr('')
     try {
-      const hits = await searchDsldSupplements(q)
-      setDsldHits(hits)
-      if (!hits.length) setDsldErr(t('No matching supplements found in NIH DSLD.'))
+      if (searchDb === 'krdrug') {
+        const res = await searchKrDrugs(q)
+        setDsldHits(res.hits)
+        if (!res.hits.length) {
+          setDsldErr(t('No matching drugs found. Apply for MFDS Drug API on data.go.kr or enter manually.'))
+        }
+      } else {
+        const hits = await searchDsldSupplements(q)
+        setDsldHits(hits)
+        if (!hits.length) setDsldErr(t('No matching supplements found in NIH DSLD.'))
+      }
     } catch {
       setDsldErr(t('Could not reach NIH DSLD right now. Try screenshot OCR instead.'))
     } finally {
@@ -97,6 +109,12 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
   }
 
   const pickDsldHit = async hit => {
+    if (searchDb === 'krdrug') {
+      applyParsed(krDrugHitToDraft(hit))
+      setDsldHits([])
+      useUI.getState().toast(t('Loaded medication info'))
+      return
+    }
     setDsldBusy(true)
     setDsldErr('')
     try {
@@ -251,17 +269,38 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
     <>
       <h3>{isEdit ? t('Edit supplement') : mode === 'inventory' ? t('Add supplement') : t('Add supplement to compare')}</h3>
 
-      {/* NIH DSLD overseas supplement DB search */}
-      <form className="nut-search-bar" onSubmit={runDsldSearch} style={{ marginBottom: 8 }}>
+      {/* DB switcher: NIH DSLD (overseas supplements) vs KR MFDS Drug DB (medications like Finawin) */}
+      <div style={{ marginBottom: 8 }}>
+        <Segmented
+          of={t('Search')}
+          value={searchDb}
+          onChange={v => { setSearchDb(v); setDsldHits([]); setDsldErr('') }}
+          options={[
+            { value: 'dsld', label: 'NIH DSLD' },
+            { value: 'krdrug', label: t('KR Drug DB') },
+          ]}
+        />
+      </div>
+      <form className="nut-search-bar" onSubmit={runDsldSearch} style={{ marginBottom: 6 }}>
         <TextField
           value={dsldQ}
           onChange={e => setDsldQ(e.target.value)}
-          placeholder={t('Search NIH DSLD (e.g. Life Extension, Sports Research)')}
+          placeholder={searchDb === 'krdrug'
+            ? t('Search KR Drug DB (e.g. Finawin, Avodart)')
+            : t('Search NIH DSLD (e.g. Life Extension, Sports Research)')}
         />
         <Button type="submit" variant="primary" size="sm" disabled={dsldBusy}>
           <Icon name="magnifier" />
         </Button>
       </form>
+      {searchDb === 'krdrug' && (
+        <div className="row between" style={{ marginBottom: 8 }}>
+          <span className="small dim">{t('Shares your MFDS API key')}</span>
+          <a href={KR_DRUG_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="small" style={{ color: 'var(--blue)', textDecoration: 'none' }}>
+            {t('MFDS Drug API portal ↗')}
+          </a>
+        </div>
+      )}
       {dsldErr && <div className="small muted" style={{ marginBottom: 8 }}>{dsldErr}</div>}
       {dsldHits.length > 0 && (
         <div className="nut-upload-box" style={{ maxHeight: 170, overflowY: 'auto' }}>
@@ -276,7 +315,9 @@ export function SupplementFormSheet({ mode = 'inventory', editItem = null, close
               }}
             >
               <div className="small" style={{ fontWeight: 600 }}>{h.name}</div>
-              {h.brand && <div className="small dim">{h.brand}</div>}
+              {(h.brand || h.ingredient) && (
+                <div className="small dim">{[h.brand, h.ingredient].filter(Boolean).join(' · ')}</div>
+              )}
             </button>
           ))}
         </div>

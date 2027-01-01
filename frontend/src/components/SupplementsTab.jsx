@@ -335,8 +335,15 @@ export function SupplementsTab({ iso }) {
                                   border: 'none', color: 'inherit', padding: 0, cursor: 'pointer',
                                 }}
                               >
-                                <div style={{ fontWeight: 600, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.75 : 1 }}>
-                                  {it.name}
+                                <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                                  <span style={{ fontWeight: 600, textDecoration: checked ? 'line-through' : 'none', opacity: checked ? 0.75 : 1 }}>
+                                    {it.name}
+                                  </span>
+                                  {it.category === 'medicine' && (
+                                    <span className="tag" style={{ fontSize: 10, padding: '1px 6px', color: 'var(--blue)', background: 'color-mix(in srgb, var(--blue) 14%, transparent)' }}>
+                                      {t('Medicine')}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="small muted">
                                   {it.servingCount || 1} {t('units')}

@@ -6612,4 +6612,11 @@ export default {
   'Web search turned off': 'Web search turned off',
   'Brand machines': 'Brand machines',
   'Per dose ({0})': 'Per dose ({0})',
+  'Medicine': 'Medicine',
+  'KR Drug DB': 'KR Drug DB',
+  'Search KR Drug DB (e.g. Finawin, Avodart)': 'Search KR Drug DB (e.g. Finawin, Avodart)',
+  'Shares your MFDS API key': 'Shares your MFDS API key',
+  'MFDS Drug API portal ↗': 'MFDS Drug API portal ↗',
+  'No matching drugs found. Apply for MFDS Drug API on data.go.kr or enter manually.': 'No matching drugs found. Apply for MFDS Drug API on data.go.kr or enter manually.',
+  'Loaded medication info': 'Loaded medication info',
 };

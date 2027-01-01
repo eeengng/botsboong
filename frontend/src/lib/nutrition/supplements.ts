@@ -32,6 +32,7 @@ export const SUPPLEMENT_CATEGORIES: readonly SupplementCategoryMeta[] = [
   { key: 'vitaminB', label: 'Vitamin B', unitLabel: '1 serving', unitDivisor: 1 },
   { key: 'probiotic', label: 'Probiotic', unitLabel: '10B CFU', unitDivisor: 10 },
   { key: 'creatine', label: 'Creatine', unitLabel: '5g', unitDivisor: 5, nutrientKey: 'creatine' },
+  { key: 'medicine', label: 'Medicine', unitLabel: '1 serving', unitDivisor: 1 },
   { key: 'other', label: 'Other', unitLabel: '1 serving', unitDivisor: 1 },
 ]
 
@@ -99,6 +100,7 @@ export function detectSupplementCategory(text: string): SupplementCategory {
   if (/b[- ]?complex|b12|folate|메틸코발라민|비타민\s*b|비타민비/.test(s)) return 'vitaminB'
   if (/probiotic|lactobacillus|유산균|프로바이오틱/.test(s)) return 'probiotic'
   if (/creatine|크레아틴/.test(s)) return 'creatine'
+  if (/피나윈|피나스테리드|프로페시아|핀페시아|아보다트|두타스테리드|두타윈|미녹시딜|타이레놀|스타틴|메트포르민|암로디핀|텔미사르탄|전문의약품|처방|finasteride|dutasteride|minoxidil|medicine|rx/.test(s)) return 'medicine'
   return 'other'
 }
 
@@ -645,7 +647,7 @@ const SUPP_PROMPT = [
   'Analyze ALL attached dietary supplement screenshots together (e.g. iHerb/Coupang order screenshot + Supplement Facts bottle/label photo, which may be rotated or small).',
   'Carefully read EVERY vitamin and mineral row in the Supplement Facts table.',
   'Return ONLY a single JSON object (no markdown) with optional keys:',
-  '{"name":string,"brand":string,"category":"omega3"|"vitaminD"|"magnesium"|"multivitamin"|"zinc"|"vitaminC"|"vitaminB"|"probiotic"|"creatine"|"other",',
+  '{"name":string,"brand":string,"category":"omega3"|"vitaminD"|"magnesium"|"multivitamin"|"zinc"|"vitaminC"|"vitaminB"|"probiotic"|"creatine"|"medicine"|"other",',
   '"countPerBottle":number,"bottleCount":number,"labelServingCount":number,"price":number,"primaryActiveAmount":number,',
   '"nutrients":[{"key":"vitaminA"|"vitaminC"|"vitaminD"|"vitaminE"|"vitaminK"|"vitaminB1"|"vitaminB2"|"niacin"|"vitaminB5"|"vitaminB6"|"biotin"|"folate"|"vitaminB12"|"epaDha"|"calcium"|"iron"|"iodine"|"magnesium"|"zinc"|"selenium"|"copper"|"manganese"|"chromium"|"molybdenum"|"coq10"|"creatine","amount":number}]}.',
   'IMPORTANT RULES:',

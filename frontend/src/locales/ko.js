@@ -6647,4 +6647,11 @@ export default {
   'Web search turned off': 'AI 코치 외부 웹 검색이 꺼졌습니다',
   'Brand machines': '브랜드 머신',
   'Per dose ({0})': '1회 복용당 ({0})',
+  'Medicine': '의약품',
+  'KR Drug DB': '식약처 의약품',
+  'Search KR Drug DB (e.g. Finawin, Avodart)': '식약처 의약품 검색 (예: 피나윈, 아보다트)',
+  'Shares your MFDS API key': '등록된 MFDS 인증키 공용',
+  'MFDS Drug API portal ↗': '의약품 API 활용신청 ↗',
+  'No matching drugs found. Apply for MFDS Drug API on data.go.kr or enter manually.': '일치하는 의약품이 없습니다. 공공데이터포털에서 의약품 API 활용신청 후 검색하거나 직접 입력하세요.',
+  'Loaded medication info': '의약품 정보를 불러왔습니다',
 }
